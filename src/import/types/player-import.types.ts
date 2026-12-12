@@ -4,6 +4,7 @@ import {
   PlayerRatingRoleInput,
   UpsertPlayerData,
 } from '../../players/types';
+import { ScraperPlayer } from '../dto/scraper-player.schema';
 import { NormalizedRating } from '../utils';
 
 export type TeamDimension = {
@@ -16,6 +17,11 @@ export type PlayerImportFailure = {
   eaId?: number;
   name: string;
   reason: string;
+};
+
+export type ParsedPlayersFile = {
+  players: ScraperPlayer[];
+  invalidItems: PlayerImportFailure[];
 };
 
 export type PlayerImportSummary = {

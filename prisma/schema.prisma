@@ -416,6 +416,8 @@ model User {
   openedNegotiationWindows NegotiationWindow[] @relation("NegotiationWindowOpenedBy")
   closedNegotiationWindows NegotiationWindow[] @relation("NegotiationWindowClosedBy")
 
+  importJobs ImportJob[]
+
   avatarPath String?
 }
 
@@ -1155,4 +1157,38 @@ model NegotiationWindow {
 
   @@unique([seasonId, sequence])
   @@index([seasonId, closedAt])
+}
+
+enum ImportJobType {
+  PLAYERS
+  FCM_PLAYERS
+}
+
+enum ImportJobStatus {
+  RUNNING
+  COMPLETED
+  FAILED
+}
+
+// Import de jogadores rodando em segundo plano: a request só cria o job e
+// responde 202, o front consulta o status até sair de RUNNING. summary é o
+// PlayerImportSummary do import (só em COMPLETED); error, a mensagem da falha.
+// Job RUNNING quando o servidor sobe é de um processo que morreu no meio e
+// vira FAILED no boot (ver ImportModule.onModuleInit).
+model ImportJob {
+  id     String          @id @default(uuid()) @db.Uuid
+  type   ImportJobType
+  status ImportJobStatus @default(RUNNING)
+
+  requestedById String? @db.Uuid
+  requestedBy   User?   @relation(fields: [requestedById], references: [id], onDelete: SetNull)
+
+  summary Json?
+  error   String?
+
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+
+  @@index([status])
+  @@index([startedAt])
 }

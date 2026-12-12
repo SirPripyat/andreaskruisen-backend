@@ -14,6 +14,7 @@ import {
 import { ScraperPlayer, ScraperPlayerSchema } from '../dto';
 import { DimensionNotResolvedError, PlayerImportDataError } from '../errors';
 import {
+  ParsedPlayersFile,
   PlayerImportFailure,
   PlayerImportSummary,
   PreparedPlayer,
@@ -55,16 +56,19 @@ export class ImportPlayersUseCase {
     fileBuffer: Buffer,
     capturedAt: Date,
   ): Promise<PlayerImportSummary> {
-    const { players, invalidItems } = this.parsePlayers(fileBuffer);
+    return this.run(this.parse(fileBuffer), capturedAt);
+  }
+
+  async run(
+    { players, invalidItems }: ParsedPlayersFile,
+    capturedAt: Date,
+  ): Promise<PlayerImportSummary> {
     const summary = await this.importPlayers(players, capturedAt);
 
     return { ...summary, failed: [...invalidItems, ...summary.failed] };
   }
 
-  private parsePlayers(fileBuffer: Buffer): {
-    players: ScraperPlayer[];
-    invalidItems: PlayerImportFailure[];
-  } {
+  parse(fileBuffer: Buffer): ParsedPlayersFile {
     const rawItems = parseJsonBuffer(
       fileBuffer,
       z.array(z.unknown()),

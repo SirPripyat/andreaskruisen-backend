@@ -1,44 +1,54 @@
 import { Injectable } from '@nestjs/common';
+import { ImportJobType } from '../../generated/prisma/client';
 import {
-  ImportFcmPlayersResponseDTO,
-  ImportPlayersResponseDTO,
+  ImportJobResponseDTO,
   ImportTeamAliasesResponseDTO,
   ImportTeamCrestsResponseDTO,
   ImportTeamFormationsResponseDTO,
   ImportTeamLineupsResponseDTO,
 } from './dto';
 import {
-  ImportFcmPlayersUseCase,
-  ImportPlayersUseCase,
+  GetImportJobUseCase,
   ImportTeamAliasesUseCase,
   ImportTeamCrestsUseCase,
   ImportTeamFormationsUseCase,
   ImportTeamLineupsUseCase,
+  ListImportJobsUseCase,
+  StartPlayerImportJobUseCase,
 } from './use-cases';
 
 @Injectable()
 export class ImportFacade {
   constructor(
-    private readonly importPlayersUseCase: ImportPlayersUseCase,
-    private readonly importFcmPlayersUseCase: ImportFcmPlayersUseCase,
+    private readonly startPlayerImportJobUseCase: StartPlayerImportJobUseCase,
+    private readonly getImportJobUseCase: GetImportJobUseCase,
+    private readonly listImportJobsUseCase: ListImportJobsUseCase,
     private readonly importTeamFormationsUseCase: ImportTeamFormationsUseCase,
     private readonly importTeamLineupsUseCase: ImportTeamLineupsUseCase,
     private readonly importTeamCrestsUseCase: ImportTeamCrestsUseCase,
     private readonly importTeamAliasesUseCase: ImportTeamAliasesUseCase,
   ) {}
 
-  importPlayers(
+  startPlayerImport(
+    type: ImportJobType,
     fileBuffer: Buffer,
     capturedAt: Date,
-  ): Promise<ImportPlayersResponseDTO> {
-    return this.importPlayersUseCase.execute(fileBuffer, capturedAt);
+    requestedById: string,
+  ): Promise<ImportJobResponseDTO> {
+    return this.startPlayerImportJobUseCase.execute(
+      type,
+      fileBuffer,
+      capturedAt,
+      requestedById,
+    );
   }
 
-  importFcmPlayers(
-    fileBuffer: Buffer,
-    capturedAt: Date,
-  ): Promise<ImportFcmPlayersResponseDTO> {
-    return this.importFcmPlayersUseCase.execute(fileBuffer, capturedAt);
+  findImportJob(id: string): Promise<ImportJobResponseDTO> {
+    return this.getImportJobUseCase.execute(id);
+  }
+
+  listImportJobs(): Promise<ImportJobResponseDTO[]> {
+    return this.listImportJobsUseCase.execute();
   }
 
   importTeamFormations(

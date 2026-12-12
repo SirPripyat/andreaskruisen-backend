@@ -2,22 +2,32 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   HttpCode,
   HttpStatus,
+  Param,
   ParseFilePipe,
   Post,
+  Req,
   UploadedFile,
   UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { UserRole } from '../../generated/prisma/client';
+import { ImportJobType, UserRole } from '../../generated/prisma/client';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
+import {
+  AuthenticatedRequest,
+  SessionAuthGuard,
+} from '../auth/session-auth.guard';
 import { ZodValidationPipe } from '../commons/pipes/zod-validation.pipe';
 import { MAX_IMPORT_FILE_SIZE } from './constants';
-import { ImportPlayersRequestDTO, ImportPlayersSchema } from './dto';
+import {
+  ImportJobResponseDTO,
+  ImportPlayersRequestDTO,
+  ImportPlayersSchema,
+} from './dto';
 import { ImportFacade } from './import.facade';
 import { UploadedJsonFile } from './types';
 
@@ -33,32 +43,51 @@ export class ImportController {
   constructor(private readonly facade: ImportFacade) {}
 
   @Post('players')
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_SIZE } }),
   )
-  async importPlayers(
+  importPlayers(
     @UploadedFile(requiredJsonFilePipe) file: UploadedJsonFile,
     @Body(new ZodValidationPipe(ImportPlayersSchema))
     dto: ImportPlayersRequestDTO,
-  ) {
-    return this.facade.importPlayers(file.buffer, dto.capturedAt ?? new Date());
+    @Req() request: AuthenticatedRequest,
+  ): Promise<ImportJobResponseDTO> {
+    return this.facade.startPlayerImport(
+      ImportJobType.PLAYERS,
+      file.buffer,
+      dto.capturedAt ?? new Date(),
+      request.user.id,
+    );
   }
 
   @Post('fcm-players')
-  @HttpCode(HttpStatus.OK)
+  @HttpCode(HttpStatus.ACCEPTED)
   @UseInterceptors(
     FileInterceptor('file', { limits: { fileSize: MAX_IMPORT_FILE_SIZE } }),
   )
-  async importFcmPlayers(
+  importFcmPlayers(
     @UploadedFile(requiredJsonFilePipe) file: UploadedJsonFile,
     @Body(new ZodValidationPipe(ImportPlayersSchema))
     dto: ImportPlayersRequestDTO,
-  ) {
-    return this.facade.importFcmPlayers(
+    @Req() request: AuthenticatedRequest,
+  ): Promise<ImportJobResponseDTO> {
+    return this.facade.startPlayerImport(
+      ImportJobType.FCM_PLAYERS,
       file.buffer,
       dto.capturedAt ?? new Date(),
+      request.user.id,
     );
+  }
+
+  @Get('jobs')
+  listJobs(): Promise<ImportJobResponseDTO[]> {
+    return this.facade.listImportJobs();
+  }
+
+  @Get('jobs/:id')
+  findJob(@Param('id') id: string): Promise<ImportJobResponseDTO> {
+    return this.facade.findImportJob(id);
   }
 
   @Post('team-formations')
