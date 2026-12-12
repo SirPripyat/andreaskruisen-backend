@@ -4,6 +4,7 @@ import { drawGroupStageGroups } from './group-stage-draw.utils';
 import { generateGroupStageMatches } from './group-stage-tournament.utils';
 import { generateKnockoutMatches } from './knockout-tournament.utils';
 import { generateLeagueMatches } from './league-matches.utils';
+import { drawLeaguePhaseMatches, LEAGUE_PHASE } from './league-phase.utils';
 
 type Matches = {
   homeTeamId: string;
@@ -35,6 +36,10 @@ export const buildFirstPhase = (
   // garante que groupStageConfig vem preenchido nesse formato (ver
   // CreateTournamentSchema).
   groupStage?: { config: GroupStageConfig; ownedTeamIds: ReadonlySet<string> },
+  // Só usados (e obrigatórios) pra CHAMPIONS: potes já montados
+  // pela força do elenco (ver buildStrengthPots) — calcular a força depende
+  // do banco, então fica a cargo do CreateTournamentUseCase.
+  leaguePhase?: { pots: string[][]; ownedTeamIds: ReadonlySet<string> },
 ): GenerateTournamentPhase => {
   switch (format) {
     case 'KNOCKOUT':
@@ -61,6 +66,20 @@ export const buildFirstPhase = (
         matches: generateGroupStageMatches(
           groups,
           groupStage.config.doubleRound,
+        ),
+      };
+    }
+
+    case 'CHAMPIONS': {
+      if (!leaguePhase)
+        throw new Error('leaguePhase é obrigatório para CHAMPIONS');
+
+      return {
+        type: 'GROUP',
+        name: LEAGUE_PHASE.phaseName,
+        matches: drawLeaguePhaseMatches(
+          leaguePhase.pots,
+          leaguePhase.ownedTeamIds,
         ),
       };
     }

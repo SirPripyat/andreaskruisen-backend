@@ -1,3 +1,3 @@
-import { TournamentSummary } from '../../types';
+import { TournamentDetail } from '../../types';
 
-export type GetTournamentResponseDTO = TournamentSummary;
+export type GetTournamentResponseDTO = TournamentDetail;

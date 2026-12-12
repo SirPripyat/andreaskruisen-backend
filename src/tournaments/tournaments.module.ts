@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
+import { ClubsRepository } from '../clubs/clubs.repository';
 import { RulesetsModule } from '../rulesets/rulesets.module';
 import { SeasonsModule } from '../seasons/seasons.module';
 import { SquadsModule } from '../squads/squads.module';
@@ -11,6 +12,8 @@ import {
   AwardTournamentPrizeUseCase,
   BuildGroupStandingsUseCase,
   CreateTournamentUseCase,
+  DrawPreviewUseCase,
+  DrawTournamentTeamsUseCase,
   FindTournamentOrThrowUseCase,
   FinishTournamentUseCase,
   GetChampionTeamIdUseCase,
@@ -18,10 +21,10 @@ import {
   GetTitlesForTeamUseCase,
   GetTopAssistsUseCase,
   GetTopScorersUseCase,
-  GetTournamentDashboardUseCase,
   GetTournamentFixturesUseCase,
   GetTournamentGroupUseCase,
   GetTournamentSituationUseCase,
+  GetTournamentStatsUseCase,
   GetTournamentUseCase,
   HasActiveTournamentUseCase,
   IsTournamentFinishedUseCase,
@@ -37,11 +40,14 @@ import {
   controllers: [TournamentsController],
   providers: [
     TournamentsRepository,
+    ClubsRepository,
     TournamentsFacade,
     FindTournamentOrThrowUseCase,
     BuildGroupStandingsUseCase,
     ResolveGoalLeadersUseCase,
     CreateTournamentUseCase,
+    DrawTournamentTeamsUseCase,
+    DrawPreviewUseCase,
     ListTournamentsUseCase,
     ListMyTournamentsUseCase,
     HasActiveTournamentUseCase,
@@ -54,7 +60,7 @@ import {
     GetTopScorersUseCase,
     GetTopAssistsUseCase,
     GetHallOfFameUseCase,
-    GetTournamentDashboardUseCase,
+    GetTournamentStatsUseCase,
     UpdateTournamentUseCase,
     RemoveTournamentUseCase,
     AdvancePhaseUseCase,
@@ -70,6 +76,7 @@ import {
     GetTitlesForTeamUseCase,
     AwardTournamentPrizeUseCase,
     BuildGroupStandingsUseCase,
+    ListMyTournamentsUseCase,
   ],
 })
 export class TournamentsModule {}

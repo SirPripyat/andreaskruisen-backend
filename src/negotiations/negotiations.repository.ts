@@ -11,6 +11,7 @@ import { TransfersRepository } from '../transfers/transfers.repository';
 import { NegotiationResponseDTO } from './dto/response';
 import {
   NegotiationAssignment,
+  NegotiationAssignmentWithPricingSnapshot,
   NegotiationClauseInput,
   NegotiationDirection,
   NegotiationWithTeams,
@@ -123,10 +124,13 @@ export class NegotiationsRepository {
             name: true,
             photoUrl: true,
             latestOverallRating: true,
+            teamId: true,
+            nationalityId: true,
             positions: { select: { position: true, isPrimary: true } },
           },
         },
         team: { select: { id: true, name: true, crestUrl: true } },
+        arrivedInWindow: { select: { sequence: true } },
       },
     });
 
@@ -142,9 +146,12 @@ export class NegotiationsRepository {
         name: assignment.player.name,
         photoUrl: assignment.player.photoUrl,
         overall: assignment.player.latestOverallRating,
+        realTeamId: assignment.player.teamId,
+        nationalityId: assignment.player.nationalityId,
       },
       team: assignment.team,
       position: primary?.position ?? 'ATA',
+      arrivedInWindowSequence: assignment.arrivedInWindow?.sequence ?? null,
     };
   }
 
@@ -260,10 +267,14 @@ export class NegotiationsRepository {
     proposingUserId: string;
     targetTeamId: string;
     // Até 2 jogadores de cada lado (troca multi-jogador, ver
-    // v1-transferencias.md) — vazio numa compra/venda pura.
-    outgoing: NegotiationAssignment[];
-    incoming: NegotiationAssignment[];
+    // v1-transferencias.md) — vazio numa compra/venda pura. Já com
+    // isFromStrongTeam/nationalityMatches resolvidos (ver
+    // AcceptNegotiationUseCase) pro snapshot gravado via
+    // TransfersRepository.record.
+    outgoing: NegotiationAssignmentWithPricingSnapshot[];
+    incoming: NegotiationAssignmentWithPricingSnapshot[];
     feeEnabled: boolean;
+    windowId: string;
     coinTransactions: Array<{
       squadId: string;
       type: CoinTransactionType;
@@ -285,6 +296,7 @@ export class NegotiationsRepository {
       outgoing: params.outgoing,
       incoming: params.incoming,
       feeEnabled: params.feeEnabled,
+      windowId: params.windowId,
       coinTransactions: params.coinTransactions,
       couponTransactions: params.couponTransactions,
     });

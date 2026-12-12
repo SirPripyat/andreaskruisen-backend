@@ -3,6 +3,7 @@ import { RulesetPayload } from '../../../rulesets/schemas/ruleset-payload.schema
 import { GetActiveRulesetUseCase } from '../../../rulesets/use-cases';
 import { SeasonsRepository } from '../../../seasons/seasons.repository';
 import { SquadsRepository } from '../../../squads/squads.repository';
+import { TeamsRepository } from '../../../teams/teams.repository';
 import { TransfersRepository } from '../../../transfers/transfers.repository';
 import { NegotiationsRepository } from '../../negotiations.repository';
 import { NegotiationAssignment, NegotiationWithTeams } from '../../types';
@@ -39,6 +40,12 @@ const RULESET: RulesetPayload = {
   },
   initialBalance: { baseOverall: 70 },
   coupon: { cap: 1 },
+  // Desligadas nesses testes — cobertas em negotiation-fee.utils.spec.ts e
+  // transfer-pricing.utils.spec.ts (ver docs/regras-temporada/
+  // v1-transferencias.md, seção 9).
+  transferCooldown: { windows: 0 },
+  strongTeams: { count: 0, surcharge: 0 },
+  nationalityDiscount: { percentage: 0 },
 };
 
 const buildAssignment = (
@@ -46,9 +53,19 @@ const buildAssignment = (
   teamId: string,
   overall: number,
 ): NegotiationAssignment => ({
-  player: { id: playerId, name: playerId, photoUrl: null, overall },
+  player: {
+    id: playerId,
+    name: playerId,
+    photoUrl: null,
+    overall,
+    realTeamId: `real-team-of-${playerId}`,
+    nationalityId: `nationality-of-${playerId}`,
+  },
   team: { id: teamId, name: teamId, crestUrl: null },
   position: 'ATA',
+  // Elenco inicial nesses testes — nunca trava por cooldown (ver
+  // transfer-cooldown.utils.ts).
+  arrivedInWindowSequence: null,
 });
 
 const buildNegotiation = (
@@ -110,14 +127,22 @@ const buildUseCase = (options: {
   } as unknown as GetActiveRulesetUseCase;
 
   const getOpenNegotiationWindowUseCase = {
-    execute: jest.fn().mockResolvedValue({ feeEnabled }),
+    execute: jest
+      .fn()
+      .mockResolvedValue({ id: 'window-1', sequence: 1, feeEnabled }),
   } as unknown as GetOpenNegotiationWindowUseCase;
+
+  const teamsRepository = {
+    findTopStrongestTeamIds: jest.fn().mockResolvedValue(new Set()),
+    findLeagueNationalityId: jest.fn().mockResolvedValue(null),
+  } as unknown as TeamsRepository;
 
   const useCase = new AcceptNegotiationUseCase(
     negotiationsRepository,
     transfersRepository,
     seasonsRepository,
     squadsRepository,
+    teamsRepository,
     getActiveRulesetUseCase,
     getOpenNegotiationWindowUseCase,
   );
@@ -280,7 +305,7 @@ describe('AcceptNegotiationUseCase', () => {
 
   // Troca multi-jogador (ver v1-transferencias.md): mesma regra do
   // mercado tradicional, estendida pra negociação direta.
-  it('troca multi-jogador: 2 jogadores saem por 1 que entra, taxa calculada pela soma dos overalls', async () => {
+  it('troca multi-jogador: 2 jogadores saem por 1 que entra, taxa cobrada de quem ficou com o melhor jogador', async () => {
     const negotiation = buildNegotiation({
       outgoingPlayerIds: ['out-1', 'out-2'],
       incomingPlayerIds: ['in-1'],
@@ -302,10 +327,9 @@ describe('AcceptNegotiationUseCase', () => {
 
     await useCase.execute(negotiation.seasonId, 'user-1', negotiation.id);
 
-    // sai 70 + 75 (soma 145), entra 90 -> diff = 90 - 145 = -55 -> target
-    // paga a taxa (quem recebe o jogador melhor, aqui o proposing, com
-    // diff negativo significa que o target recebeu "pior" soma... a regra
-    // é: diff > 0 quem paga é o proposing; diff <= 0 quem paga é o target).
+    // saem 75 e 70, entra 90: par (90 contra 75) = 15 pro proposing e o
+    // extra 70 está na base (70), não abate nada; o target não ganha nada
+    // na troca -> o proposing paga a taxa.
     expect(negotiationsRepository.accept).toHaveBeenCalledWith(
       expect.objectContaining({
         outgoing: [
@@ -322,7 +346,7 @@ describe('AcceptNegotiationUseCase', () => {
           }),
         ],
         coinTransactions: [
-          { squadId: 'target-squad', type: 'TRANSFER_FEE', amount: -20 },
+          { squadId: 'proposing-squad', type: 'TRANSFER_FEE', amount: -20 },
         ],
       }),
     );

@@ -14,12 +14,15 @@ import {
 import { ZodValidationPipe } from 'src/commons/pipes/zod-validation.pipe';
 import {
   OptionalSeasonContextGuard,
+  RequiredSeasonScopedRequest,
+  SeasonContextGuard,
   SeasonScopedRequest,
 } from 'src/seasons/season-context.guard';
 import {
   ActiveSeasonResponseDTO,
   AvatarUploadUrlResponseDTO,
   AvatarUrlResponseDTO,
+  GetDashboardResponseDTO,
   GetMeResponseDTO,
   SelectSeasonRequestDTO,
   SelectSeasonResponseDTO,
@@ -89,7 +92,10 @@ export class MeController {
   }
 
   @Get('dashboard')
-  getDashboard(@Req() request: AuthenticatedRequest) {
-    return this.facade.getDashboard(request.user.id);
+  @UseGuards(SeasonContextGuard)
+  getDashboard(
+    @Req() request: RequiredSeasonScopedRequest,
+  ): Promise<GetDashboardResponseDTO> {
+    return this.facade.getDashboard(request.user.id, request.seasonId);
   }
 }

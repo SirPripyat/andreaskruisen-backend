@@ -33,6 +33,22 @@ const buildOnlyStartersOrWholeSquad = (seasonId: string) => Prisma.sql`(
   OR pta."isStarter" = true
 )`;
 
+const toClubWithRatings = (row: ClubRow): ClubWithRatings => ({
+  id: row.id,
+  name: row.name,
+  crestUrl: row.crestUrl,
+  formation: row.formation,
+  league: {
+    id: row.leagueId,
+    name: row.leagueName,
+    logoUrl: row.leagueLogo,
+  },
+  averageOverallRating: row.averageOverallRating,
+  averageDefenseRating: row.averageDefenseRating,
+  averageMidfieldRating: row.averageMidfieldRating,
+  averageAttackRating: row.averageAttackRating,
+});
+
 @Injectable()
 export class ClubsRepository {
   constructor(
@@ -95,21 +111,7 @@ export class ClubsRepository {
     `;
 
     return {
-      data: rows.map((row) => ({
-        id: row.id,
-        name: row.name,
-        crestUrl: row.crestUrl,
-        formation: row.formation,
-        league: {
-          id: row.leagueId,
-          name: row.leagueName,
-          logoUrl: row.leagueLogo,
-        },
-        averageOverallRating: row.averageOverallRating,
-        averageDefenseRating: row.averageDefenseRating,
-        averageMidfieldRating: row.averageMidfieldRating,
-        averageAttackRating: row.averageAttackRating,
-      })),
+      data: rows.map(toClubWithRatings),
       page: pagination.page,
       pageSize: pagination.pageSize,
       total,
@@ -121,6 +123,19 @@ export class ClubsRepository {
     id: string,
     seasonId: string,
   ): Promise<ClubWithRatings | null> {
+    const [club] = await this.findManyByIds([id], seasonId);
+    return club ?? null;
+  }
+
+  // Mesmo formato do GET /clubs, só que pra uma lista de ids (ex.: times
+  // sorteados no draw-preview de torneio). A ordem do retorno não segue a
+  // de ids: quem chama reordena se precisar.
+  async findManyByIds(
+    ids: string[],
+    seasonId: string,
+  ): Promise<ClubWithRatings[]> {
+    if (ids.length === 0) return [];
+
     const onlyStartersOrWholeSquad = buildOnlyStartersOrWholeSquad(seasonId);
 
     const rows = await this.txHost.tx.$queryRaw<ClubRow[]>`
@@ -142,29 +157,10 @@ export class ClubsRepository {
       LEFT JOIN "PlayerTeamAssignment" pta ON pta."teamId" = t.id AND pta."seasonId" = ${seasonId}::uuid AND ${onlyStartersOrWholeSquad}
       LEFT JOIN "Player" p ON p.id = pta."playerId"
       LEFT JOIN "PlayerPosition" pp ON pp."playerId" = p.id AND pp."isPrimary" = true
-      WHERE t.id = ${id}::uuid
+      WHERE t.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
       GROUP BY t.id, t.name, t."crestUrl", sq.formation, t.formation, l.id, l.name
     `;
 
-    const row = rows[0];
-    if (!row) {
-      return null;
-    }
-
-    return {
-      id: row.id,
-      name: row.name,
-      crestUrl: row.crestUrl,
-      formation: row.formation,
-      league: {
-        id: row.leagueId,
-        name: row.leagueName,
-        logoUrl: row.leagueLogo,
-      },
-      averageOverallRating: row.averageOverallRating,
-      averageDefenseRating: row.averageDefenseRating,
-      averageMidfieldRating: row.averageMidfieldRating,
-      averageAttackRating: row.averageAttackRating,
-    };
+    return rows.map(toClubWithRatings);
   }
 }

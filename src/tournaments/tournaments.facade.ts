@@ -8,13 +8,14 @@ import {
 import {
   CreateTournamentRequestDTO,
   CreateTournamentResponseDTO,
+  DrawPreviewRequestDTO,
+  DrawPreviewResponseDTO,
   FinishTournamentResponseDTO,
   GetHallOfFameRequestDTO,
   GetHallOfFameResponseDTO,
   GetSituationRequestDTO,
   GetTopAssistsResponseDTO,
   GetTopScorersResponseDTO,
-  GetTournamentDashboardResponseDTO,
   GetTournamentFixturesRequestDTO,
   GetTournamentFixturesResponseDTO,
   GetTournamentGroupRequestDTO,
@@ -29,11 +30,11 @@ import {
 import {
   AdvancePhaseUseCase,
   CreateTournamentUseCase,
+  DrawPreviewUseCase,
   FinishTournamentUseCase,
   GetHallOfFameUseCase,
   GetTopAssistsUseCase,
   GetTopScorersUseCase,
-  GetTournamentDashboardUseCase,
   GetTournamentFixturesUseCase,
   GetTournamentGroupUseCase,
   GetTournamentSituationUseCase,
@@ -48,6 +49,7 @@ import {
 export class TournamentsFacade {
   constructor(
     private readonly createTournamentUseCase: CreateTournamentUseCase,
+    private readonly drawPreviewUseCase: DrawPreviewUseCase,
     private readonly listTournamentsUseCase: ListTournamentsUseCase,
     private readonly getTournamentUseCase: GetTournamentUseCase,
     private readonly getTournamentSituationUseCase: GetTournamentSituationUseCase,
@@ -57,7 +59,6 @@ export class TournamentsFacade {
     private readonly getTopScorersUseCase: GetTopScorersUseCase,
     private readonly getTopAssistsUseCase: GetTopAssistsUseCase,
     private readonly getHallOfFameUseCase: GetHallOfFameUseCase,
-    private readonly getTournamentDashboardUseCase: GetTournamentDashboardUseCase,
     private readonly updateTournamentUseCase: UpdateTournamentUseCase,
     private readonly removeTournamentUseCase: RemoveTournamentUseCase,
     private readonly finishTournamentUseCase: FinishTournamentUseCase,
@@ -71,6 +72,13 @@ export class TournamentsFacade {
     dto: CreateTournamentRequestDTO,
   ): Promise<CreateTournamentResponseDTO> {
     return this.createTournamentUseCase.execute(seasonId, dto);
+  }
+
+  drawPreview(
+    seasonId: string,
+    dto: DrawPreviewRequestDTO,
+  ): Promise<DrawPreviewResponseDTO> {
+    return this.drawPreviewUseCase.execute(seasonId, dto);
   }
 
   findBySeason(seasonId: string): Promise<ListTournamentsResponseDTO> {
@@ -130,10 +138,6 @@ export class TournamentsFacade {
     query: GetHallOfFameRequestDTO,
   ): Promise<GetHallOfFameResponseDTO> {
     return this.getHallOfFameUseCase.execute(seasonId, query.format);
-  }
-
-  getDashboard(id: string): Promise<GetTournamentDashboardResponseDTO> {
-    return this.getTournamentDashboardUseCase.execute(id);
   }
 
   update(

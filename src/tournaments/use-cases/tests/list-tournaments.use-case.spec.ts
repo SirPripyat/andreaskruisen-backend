@@ -32,7 +32,9 @@ const team: TeamSummary = {
 const buildUseCase = (tournaments: Tournament[]) => {
   const tournamentsRepository = {
     findBySeason: jest.fn().mockResolvedValue(tournaments),
-    findLatestPhase: jest.fn().mockResolvedValue(phase),
+    findPhasesWithByes: jest
+      .fn()
+      .mockResolvedValue([{ ...phase, byeTeamIds: [] }]),
     findTeamsByIds: jest.fn().mockResolvedValue([team]),
     findOwnersByTeamIds: jest
       .fn()

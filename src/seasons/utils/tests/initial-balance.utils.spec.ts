@@ -1,9 +1,11 @@
-import { TransferPricingConfig } from '../../../transfers/utils/transfer-pricing.utils';
-import { calculateInitialBalances } from '../initial-balance.utils';
+import {
+  calculateInitialBalances,
+  InitialBalancePricingConfig,
+} from '../initial-balance.utils';
 
 const BASE_OVERALL = 79;
 
-const PRICING: TransferPricingConfig = {
+const PRICING: InitialBalancePricingConfig = {
   coinsPerOverallPoint: 10,
   progressiveFeeBands: [{ maxOverallDiff: null, fee: 0 }],
 };

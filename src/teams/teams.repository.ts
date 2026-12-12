@@ -8,18 +8,24 @@ import {
   Team,
 } from '../../generated/prisma/client';
 import { normalizeSearchTerm } from '../commons/normalize-search-term';
-import { PaginatedResult, PaginationQuery } from '../commons/pagination';
+import {
+  PaginatedResult,
+  PaginationQuery,
+  paginate,
+} from '../commons/pagination';
 import { GoalLeaderRow, TeamSummary } from '../tournaments/types';
+import { ListTeamMatchesRequestDTO } from './dto';
 import {
   LineupSlotInput,
   TeamCrestDimension,
+  TeamMatchListItem,
   TeamRow,
   TeamSortField,
   TeamsSort,
   TeamWithRatings,
   UpdateTeamData,
 } from './types';
-import { TeamMatchResult } from './utils';
+import { TeamMatchResult, toTeamMatchListItem } from './utils';
 
 const TEAM_SORT_COLUMN: Record<TeamSortField, string> = {
   name: 't.name',
@@ -261,6 +267,75 @@ export class TeamsRepository {
   // mais antigo pra alimentar tanto "últimos 10 jogos" quanto a campanha da
   // temporada (ver computeSeasonCampaign/toRecentMatches/computeHeadToHead
   // em utils/team-campaign.utils.ts).
+  async findPaginatedMatchesForTeam(
+    teamId: string,
+    query: ListTeamMatchesRequestDTO,
+  ): Promise<PaginatedResult<TeamMatchListItem>> {
+    const where: Prisma.MatchWhereInput = {
+      // Exclui bye: não é uma partida de verdade (ver
+      // buildGroupStageQualifiersBracket).
+      awayTeamId: { not: null },
+      OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }],
+      ...(query.status === 'played' && { playedAt: { not: null } }),
+      ...(query.status === 'pending' && { playedAt: null }),
+      phase: {
+        ...(query.tournamentId && { tournamentId: query.tournamentId }),
+        ...(query.seasonId && { tournament: { seasonId: query.seasonId } }),
+      },
+    };
+
+    const result = await paginate(
+      () => this.txHost.tx.match.count({ where }),
+      ({ skip, take }) =>
+        this.txHost.tx.match.findMany({
+          where,
+          skip,
+          take,
+          orderBy: [
+            { playedAt: { sort: 'desc', nulls: 'first' } },
+            { createdAt: 'desc' },
+            { id: 'asc' },
+          ],
+          select: {
+            id: true,
+            playedAt: true,
+            groupLabel: true,
+            round: true,
+            homeTeamId: true,
+            awayTeamId: true,
+            penaltyHomeScore: true,
+            penaltyAwayScore: true,
+            penaltyWinnerTeamId: true,
+            homeTeam: { select: { id: true, name: true, crestUrl: true } },
+            awayTeam: { select: { id: true, name: true, crestUrl: true } },
+            goals: { select: { teamId: true } },
+            phase: {
+              select: {
+                id: true,
+                type: true,
+                order: true,
+                name: true,
+                tournament: {
+                  select: {
+                    id: true,
+                    name: true,
+                    format: true,
+                    seasonId: true,
+                  },
+                },
+              },
+            },
+          },
+        }),
+      query,
+    );
+
+    return {
+      ...result,
+      data: result.data.map((match) => toTeamMatchListItem(teamId, match)),
+    };
+  }
+
   async findPlayedMatchesForTeam(teamId: string): Promise<TeamMatchResult[]> {
     const matches = await this.txHost.tx.match.findMany({
       where: {
@@ -389,5 +464,41 @@ export class TeamsRepository {
       teamId,
       count: row._count.assistId,
     }));
+  }
+
+  // Ids dos `count` times reais mais fortes do sistema por overall médio
+  // do elenco (mesmo cálculo de averageOverallRating de findPaginated,
+  // simplificado — só o id importa). Usada pela sobretaxa de time forte
+  // (ver docs/regras-temporada/v1-transferencias.md, seção 9): jogador cujo
+  // Player.teamId (time real/original, nunca o squad da fantasy league)
+  // está nesse conjunto custa mais caro pra contratar. Recalculada a cada
+  // troca — a força dos times muda conforme o scraper atualiza overalls,
+  // então o recorte dos "10 mais fortes" não é fixo por temporada.
+  async findTopStrongestTeamIds(count: number): Promise<Set<string>> {
+    if (count <= 0) return new Set();
+
+    const rows = await this.txHost.tx.$queryRaw<{ id: string }[]>`
+      SELECT t.id
+      FROM "Team" t
+      LEFT JOIN "Player" p ON p."teamId" = t.id AND ${ONLY_STARTERS_OR_WHOLE_SQUAD}
+      GROUP BY t.id
+      ORDER BY AVG(p."latestOverallRating") DESC NULLS LAST
+      LIMIT ${count}
+    `;
+
+    return new Set(rows.map((row) => row.id));
+  }
+
+  // Nacionalidade da liga do time (null se a liga não tem país cadastrado)
+  // — usada pelo desconto de nacionalidade (ver negotiation-fee.utils.ts e
+  // transfer-pricing.utils.ts): "o time do participante" nesse desconto é
+  // sempre o Team real vinculado ao squad, nunca o squad em si.
+  async findLeagueNationalityId(teamId: string): Promise<string | null> {
+    const team = await this.txHost.tx.team.findUnique({
+      where: { id: teamId },
+      select: { league: { select: { countryId: true } } },
+    });
+
+    return team?.league.countryId ?? null;
   }
 }

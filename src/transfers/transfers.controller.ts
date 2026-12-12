@@ -16,6 +16,8 @@ import {
 import {
   CreateTransferRequestDTO,
   CreateTransferSchema,
+  ListTransfersRequestDTO,
+  ListTransfersSchema,
   QuoteTransferResponseDTO,
   TransferPlayerMovementResponseDTO,
   TransferResponseDTO,
@@ -39,8 +41,10 @@ export class TransfersController {
   @Get()
   findBySeason(
     @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(ListTransfersSchema))
+    query: ListTransfersRequestDTO,
   ): Promise<TransferPlayerMovementResponseDTO[]> {
-    return this.transfersFacade.findBySeason(request.seasonId);
+    return this.transfersFacade.findBySeason(request.seasonId, query);
   }
 
   @Get('quote')

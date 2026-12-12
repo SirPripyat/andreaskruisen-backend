@@ -21,17 +21,30 @@ export class NegotiationWindowRepository {
   findOpen(seasonId: string): Promise<OpenNegotiationWindow | null> {
     return this.txHost.tx.negotiationWindow.findFirst({
       where: { seasonId, closedAt: null },
-      select: { id: true, feeEnabled: true },
+      select: { id: true, sequence: true, feeEnabled: true },
     });
   }
 
-  open(
+  // sequence = posição da janela dentro da season (ver
+  // PlayerTeamAssignment.arrivedInWindowId e transfer-cooldown.utils.ts) —
+  // calculada aqui, não por coluna autoincrementável do banco, porque é
+  // por seasonId (cada temporada recomeça do 1).
+  async open(
     seasonId: string,
     userId: string,
     feeEnabled: boolean,
   ): Promise<NegotiationWindowResponseDTO> {
+    const windowCount = await this.txHost.tx.negotiationWindow.count({
+      where: { seasonId },
+    });
+
     return this.txHost.tx.negotiationWindow.create({
-      data: { seasonId, feeEnabled, openedByUserId: userId },
+      data: {
+        seasonId,
+        sequence: windowCount + 1,
+        feeEnabled,
+        openedByUserId: userId,
+      },
       include: NEGOTIATION_WINDOW_INCLUDE,
     });
   }

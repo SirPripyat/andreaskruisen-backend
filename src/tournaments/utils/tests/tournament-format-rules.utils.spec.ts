@@ -23,6 +23,16 @@ describe('isValidMaxTeams', () => {
       expect(isValidMaxTeams('KNOCKOUT', maxTeams)).toBe(false);
     });
   });
+
+  describe('CHAMPIONS', () => {
+    it('aceita só 24 times', () => {
+      expect(isValidMaxTeams('CHAMPIONS', 24)).toBe(true);
+    });
+
+    it.each([8, 12, 16, 32, 36])('rejeita %i times', (maxTeams) => {
+      expect(isValidMaxTeams('CHAMPIONS', maxTeams)).toBe(false);
+    });
+  });
 });
 
 describe('isValidGroupStageSetup', () => {

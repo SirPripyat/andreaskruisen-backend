@@ -1,7 +1,22 @@
-import { Formation, PositionCode } from '../../../generated/prisma/client';
+import {
+  Formation,
+  PositionCode,
+  TournamentFormat,
+} from '../../../generated/prisma/client';
 import { SortOrder } from '../../commons/pagination';
-import { GoalLeader, TeamOwner } from '../../tournaments/types';
-import { HeadToHeadRecord, RecentMatchResult, SeasonCampaign } from '../utils';
+import {
+  GoalLeader,
+  MatchPenalties,
+  PhaseSummary,
+  TeamOwner,
+  TeamSummary,
+} from '../../tournaments/types';
+import {
+  HeadToHeadRecord,
+  MatchOutcome,
+  RecentMatchResult,
+  SeasonCampaign,
+} from '../utils';
 
 export type TeamSortField =
   | 'name'
@@ -78,4 +93,27 @@ export type TeamRow = {
   averageDefenseRating: number | null;
   averageMidfieldRating: number | null;
   averageAttackRating: number | null;
+};
+
+// Uma partida do time do ponto de vista dele (ver
+// TeamsRepository.findPaginatedMatchesForTeam). Placar e result são null
+// enquanto a partida não foi jogada.
+export type TeamMatchListItem = {
+  id: string;
+  playedAt: Date | null;
+  tournament: {
+    id: string;
+    name: string;
+    format: TournamentFormat;
+    seasonId: string;
+  };
+  phase: PhaseSummary;
+  groupLabel: string | null;
+  round: number | null;
+  isHome: boolean;
+  opponent: TeamSummary;
+  goalsFor: number | null;
+  goalsAgainst: number | null;
+  penalties: MatchPenalties | null;
+  result: MatchOutcome | null;
 };

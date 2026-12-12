@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import {
   GetTeamResponseDTO,
   GetTeamTitlesResponseDTO,
+  ListTeamMatchesRequestDTO,
+  ListTeamMatchesResponseDTO,
   ListTeamsRequestDTO,
   ListTeamsResponseDTO,
   UpdateTeamRequestDTO,
@@ -10,6 +12,7 @@ import {
 import {
   GetTeamTitlesUseCase,
   GetTeamUseCase,
+  ListTeamMatchesUseCase,
   ListTeamsUseCase,
   UpdateTeamUseCase,
 } from './use-cases';
@@ -20,6 +23,7 @@ export class TeamsFacade {
     private readonly listTeamsUseCase: ListTeamsUseCase,
     private readonly getTeamUseCase: GetTeamUseCase,
     private readonly getTeamTitlesUseCase: GetTeamTitlesUseCase,
+    private readonly listTeamMatchesUseCase: ListTeamMatchesUseCase,
     private readonly updateTeamUseCase: UpdateTeamUseCase,
   ) {}
 
@@ -33,6 +37,13 @@ export class TeamsFacade {
 
   getTitles(id: string): Promise<GetTeamTitlesResponseDTO> {
     return this.getTeamTitlesUseCase.execute(id);
+  }
+
+  listMatches(
+    id: string,
+    query: ListTeamMatchesRequestDTO,
+  ): Promise<ListTeamMatchesResponseDTO> {
+    return this.listTeamMatchesUseCase.execute(id, query);
   }
 
   update(

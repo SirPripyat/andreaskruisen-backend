@@ -2,7 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import { PrismaClient, Season, User } from '../../generated/prisma/client';
-import { SelectSeasonResponseDTO, UpdateMeResponseDTO } from './dto';
+import {
+  DashboardSquadPlayerResponseDTO,
+  DashboardTeamResponseDTO,
+  DashboardUpcomingMatchResponseDTO,
+  SelectSeasonResponseDTO,
+  UpdateMeResponseDTO,
+} from './dto';
 import { UpdateMe } from './types';
 
 @Injectable()
@@ -77,5 +83,133 @@ export class MeRepository {
     });
 
     return user?.squads[0]?.teamId ?? null;
+  }
+
+  async findDashboardTeam(
+    userId: string,
+    seasonId: string,
+  ): Promise<Omit<
+    DashboardTeamResponseDTO,
+    'pointsPercentage' | 'campaign' | 'lastMatches'
+  > | null> {
+    const [team] = await this.txHost.tx.$queryRaw<
+      Omit<
+        DashboardTeamResponseDTO,
+        'pointsPercentage' | 'campaign' | 'lastMatches'
+      >[]
+    >`
+      SELECT
+        t.id,
+        t.name,
+        t."crestUrl",
+        l.name AS "leagueName",
+        COALESCE(sq.formation, t.formation)::text AS formation,
+        (
+          SELECT COALESCE(SUM(ct.amount), 0)::int
+          FROM "CoinTransaction" ct
+          WHERE ct."squadId" = sq.id
+        ) AS coins,
+        (
+          SELECT COALESCE(SUM(cp.amount), 0)::int
+          FROM "CouponTransaction" cp
+          WHERE cp."squadId" = sq.id
+        ) AS "couponBalance"
+      FROM "Squad" sq
+      JOIN "Team" t ON t.id = sq."teamId"
+      JOIN "League" l ON l.id = t."leagueId"
+      WHERE sq."userId" = ${userId}::uuid AND sq."seasonId" = ${seasonId}::uuid
+    `;
+
+    return team ?? null;
+  }
+
+  findDashboardSquadPlayers(
+    teamId: string,
+    seasonId: string,
+  ): Promise<(DashboardSquadPlayerResponseDTO & { isStarter: boolean })[]> {
+    return this.txHost.tx.playerTeamAssignment
+      .findMany({
+        where: { seasonId, teamId },
+        select: {
+          isStarter: true,
+          player: {
+            select: {
+              name: true,
+              photoUrl: true,
+              latestOverallRating: true,
+              positions: { select: { position: true, isPrimary: true } },
+            },
+          },
+        },
+      })
+      .then((assignments) =>
+        assignments.map(({ player, isStarter }) => ({
+          isStarter,
+          name: player.name,
+          photoUrl: player.photoUrl,
+          overallRating: player.latestOverallRating,
+          position:
+            (
+              player.positions.find((position) => position.isPrimary) ??
+              player.positions[0]
+            )?.position ?? 'ATA',
+        })),
+      );
+  }
+
+  // Sem data marcada no Match: "próxima" = ainda não jogada, na ordem
+  // torneio (mais antigo primeiro) → fase → rodada → posição no chaveamento.
+  // Só enxerga fases já geradas (a próxima rodada de mata-mata só existe
+  // depois que a atual avança).
+  findUpcomingMatches(
+    teamId: string,
+    seasonId: string,
+    limit: number,
+  ): Promise<DashboardUpcomingMatchResponseDTO[]> {
+    return this.txHost.tx.match
+      .findMany({
+        where: {
+          playedAt: null,
+          awayTeamId: { not: null },
+          OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }],
+          phase: { tournament: { seasonId, finishedAt: null } },
+        },
+        orderBy: [
+          { phase: { tournament: { createdAt: 'asc' } } },
+          { phase: { order: 'asc' } },
+          { round: 'asc' },
+          { bracketSlot: 'asc' },
+        ],
+        take: limit,
+        select: {
+          id: true,
+          round: true,
+          homeTeamId: true,
+          homeTeam: { select: { name: true, crestUrl: true } },
+          awayTeam: { select: { name: true, crestUrl: true } },
+          phase: {
+            select: { name: true, tournament: { select: { name: true } } },
+          },
+        },
+      })
+      .then((matches) =>
+        matches.flatMap((match) => {
+          const isHome = match.homeTeamId === teamId;
+          const opponent = isHome ? match.awayTeam : match.homeTeam;
+
+          return opponent
+            ? [
+                {
+                  id: match.id,
+                  tournamentName: match.phase.tournament.name,
+                  phaseName: match.phase.name,
+                  round: match.round,
+                  isHome,
+                  opponent,
+                },
+              ]
+            : [];
+        }),
+      );
   }
 }

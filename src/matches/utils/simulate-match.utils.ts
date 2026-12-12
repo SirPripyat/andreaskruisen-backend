@@ -8,6 +8,10 @@ import {
 const BASE_LAMBDA = 1.4;
 const MAX_GOALS_PER_TEAM = 10;
 const ASSIST_CHANCE = 0.64;
+const LINEUP_SIZE = 11;
+// Quanto maior, menos zebra: com 0.04, 10 pontos de diferença dão ~64% de vitória ao melhor.
+const OVERALL_DIFF_FACTOR = 0.04;
+const PLAYER_SKILL_FACTOR = 0.06;
 
 type PositionTier = 'ATTACK' | 'MIDFIELD' | 'DEFENSE' | 'GK';
 
@@ -54,6 +58,11 @@ export const samplePoisson = (lambda: number, rng: () => number): number => {
   return count - 1;
 };
 
+export const selectLineup = <T extends SimulationPlayer>(roster: T[]): T[] =>
+  [...roster]
+    .sort((a, b) => b.overallRating - a.overallRating)
+    .slice(0, LINEUP_SIZE);
+
 const averageOverall = (roster: SimulationPlayer[]): number => {
   if (roster.length === 0) return 0;
 
@@ -67,14 +76,11 @@ export const computeExpectedGoals = (
   homeOverall: number,
   awayOverall: number,
 ): { homeLambda: number; awayLambda: number } => {
-  const averageOverall = (homeOverall + awayOverall) / 2;
-
-  if (averageOverall === 0)
-    return { homeLambda: BASE_LAMBDA, awayLambda: BASE_LAMBDA };
+  const diff = homeOverall - awayOverall;
 
   return {
-    homeLambda: BASE_LAMBDA * (homeOverall / averageOverall),
-    awayLambda: BASE_LAMBDA * (awayOverall / averageOverall),
+    homeLambda: BASE_LAMBDA * Math.exp(OVERALL_DIFF_FACTOR * diff),
+    awayLambda: BASE_LAMBDA * Math.exp(-OVERALL_DIFF_FACTOR * diff),
   };
 };
 
@@ -105,9 +111,12 @@ export const simulateMatch = (
   awayRoster: SimulationPlayer[],
   rng: () => number = Math.random,
 ): SimulatedMatchResult => {
+  const homeLineup = selectLineup(homeRoster);
+  const awayLineup = selectLineup(awayRoster);
+
   const { homeLambda, awayLambda } = computeExpectedGoals(
-    averageOverall(homeRoster),
-    averageOverall(awayRoster),
+    averageOverall(homeLineup),
+    averageOverall(awayLineup),
   );
 
   const homeGoalsCount = Math.min(
@@ -120,8 +129,8 @@ export const simulateMatch = (
   );
 
   return {
-    homeGoals: generateTeamGoals(homeRoster, homeGoalsCount, rng),
-    awayGoals: generateTeamGoals(awayRoster, awayGoalsCount, rng),
+    homeGoals: generateTeamGoals(homeLineup, homeGoalsCount, rng),
+    awayGoals: generateTeamGoals(awayLineup, awayGoalsCount, rng),
   };
 };
 
@@ -130,8 +139,11 @@ export const pickWeightedPlayer = (
   weightTable: Record<PositionTier, number>,
   rng: () => number,
 ): SimulationPlayer => {
+  const teamAverage = averageOverall(players);
   const weights = players.map(
-    (player) => weightTable[POSITION_TIER[player.position]],
+    (player) =>
+      weightTable[POSITION_TIER[player.position]] *
+      Math.exp(PLAYER_SKILL_FACTOR * (player.overallRating - teamAverage)),
   );
 
   const total = weights.reduce((sum, weight) => sum + weight, 0);

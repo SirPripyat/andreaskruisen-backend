@@ -6,7 +6,7 @@ type SectorPositions = {
   positions: PositionCode[];
 };
 
-const SECTOR_POSITIONS: SectorPositions[] = [
+export const SECTOR_POSITIONS: SectorPositions[] = [
   { key: 'goalkeepers', positions: ['GOL'] },
   { key: 'defenders', positions: ['ZAG', 'LD', 'LE'] },
   { key: 'midfielders', positions: ['MEI', 'ME', 'MD', 'MC', 'VOL'] },

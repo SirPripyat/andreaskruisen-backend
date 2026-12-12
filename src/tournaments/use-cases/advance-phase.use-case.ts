@@ -12,8 +12,10 @@ import { TournamentsRepository } from '../tournaments.repository';
 import { GeneratedKnockoutMatch, PhaseSummary } from '../types';
 import {
   buildGroupStageQualifiersBracket,
+  buildLeaguePhaseQualifiersBracket,
   computeMatchScore,
   knockoutRoundName,
+  LEAGUE_PHASE,
   rankingReward,
 } from '../utils';
 import { AwardTournamentPrizeUseCase } from './award-tournament-prize.use-case';
@@ -61,6 +63,11 @@ export class AdvancePhaseUseCase {
     const { prizes } = await this.getActiveRulesetUseCase.execute(
       tournament.seasonId,
     );
+
+    if (phase.type === 'GROUP' && tournament.format === 'CHAMPIONS') {
+      await this.advanceFromLeaguePhase(tournament, phase, prizes);
+      return;
+    }
 
     if (phase.type === 'GROUP') {
       await this.advanceFromGroupStage(tournament, phase, prizes);
@@ -117,6 +124,56 @@ export class AdvancePhaseUseCase {
     );
 
     await this.createNextKnockoutPhase(tournament.id, phase.order, matches);
+  }
+
+  // Fim da fase de liga do CHAMPIONS (ver LEAGUE_PHASE): todo
+  // mundo recebe o prêmio de posição; os 12 primeiros seguem vivos e recebem
+  // o PRIZE_PHASE de avanço. O top 4 entra no playoff como bye — por isso,
+  // ao avançar o playoff, recebe de novo o PRIZE_PHASE (bye conta como
+  // vencedor em advanceKnockoutRound), chegando às quartas com o mesmo total
+  // de quem venceu o playoff jogando.
+  private async advanceFromLeaguePhase(
+    tournament: Tournament,
+    phase: PhaseSummary,
+    prizes: RulesetPrizeTable,
+  ): Promise<void> {
+    const groupMatches = await this.tournamentsRepository.findGroupMatches(
+      phase.id,
+    );
+
+    const standingsByGroup =
+      await this.buildGroupStandingsUseCase.execute(groupMatches);
+
+    const rankedTeamIds = (standingsByGroup[LEAGUE_PHASE.groupLabel] ?? []).map(
+      (standing) => standing.teamId,
+    );
+
+    // Compara com o maxTeams do torneio, não com LEAGUE_PHASE.teamsCount:
+    // torneios criados quando o formato tinha 16 times continuam avançando.
+    if (rankedTeamIds.length !== tournament.maxTeams)
+      throw new ConflictException(
+        'Tabela da fase de liga incompleta; não é possível montar o playoff',
+      );
+
+    await this.awardGroupPositionPrizes(
+      tournament.seasonId,
+      phase.id,
+      standingsByGroup,
+      prizes.groupPositionAmounts,
+    );
+    await this.awardPhaseAdvancePrizes(
+      tournament.seasonId,
+      phase.id,
+      rankedTeamIds.slice(0, LEAGUE_PHASE.qualifiers),
+      prizes.phaseAdvance,
+    );
+
+    await this.createNextKnockoutPhase(
+      tournament.id,
+      phase.order,
+      buildLeaguePhaseQualifiersBracket(rankedTeamIds),
+      LEAGUE_PHASE.playoffName,
+    );
   }
 
   private async advanceKnockoutRound(
@@ -241,6 +298,7 @@ export class AdvancePhaseUseCase {
     tournamentId: string,
     currentOrder: number,
     matches: GeneratedKnockoutMatch[],
+    name?: string,
   ): Promise<void> {
     const nextOrder = currentOrder + 1;
 
@@ -248,7 +306,7 @@ export class AdvancePhaseUseCase {
       tournamentId,
       type: 'KNOCKOUT',
       order: nextOrder,
-      name: knockoutRoundName(matches.length * 2, nextOrder),
+      name: name ?? knockoutRoundName(matches.length * 2, nextOrder),
       matches: matches.map((match) => ({
         ...match,
         // Bye nasce já "jogado" — vencedor automático, sem placar a

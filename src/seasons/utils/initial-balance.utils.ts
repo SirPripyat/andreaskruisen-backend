@@ -13,13 +13,23 @@ export type InitialBalance = {
   initialBalance: number;
 };
 
+// Só coinsPerOverallPoint/progressiveFeeBands importam aqui — feeEnabled
+// sempre false (ver calculateRawCost) já zera qualquer taxa, sobretaxa de
+// time forte ou desconto de nacionalidade, então o saldo inicial nunca
+// depende dessas 2 regras extras do ruleset (ver
+// docs/regras-temporada/v1-transferencias.md, seção 9).
+export type InitialBalancePricingConfig = Pick<
+  TransferPricingConfig,
+  'coinsPerOverallPoint' | 'progressiveFeeBands'
+>;
+
 // "Custo bruto" do elenco: soma, pra cada jogador acima da base, do mesmo
 // cálculo de diferença de overall do mercado tradicional — com cupom, pra
 // isolar só a diferença (ver docs/regras-temporada/saldo-inicial.md).
 const calculateRawCost = (
   playerOveralls: number[],
   baseOverall: number,
-  pricing: TransferPricingConfig,
+  pricing: InitialBalancePricingConfig,
 ): number =>
   playerOveralls
     .filter((overall) => overall > baseOverall)
@@ -28,12 +38,19 @@ const calculateRawCost = (
         total +
         calculateTraditionalMarketTransferCost(
           {
-            outgoingOverallSum: baseOverall,
-            incomingOverallSum: overall,
+            outgoingOveralls: [baseOverall],
+            incomingPlayers: [
+              { overall, isFromStrongTeam: false, nationalityMatches: false },
+            ],
             useCoupon: true,
             feeEnabled: false,
           },
-          pricing,
+          {
+            ...pricing,
+            strongTeamSurcharge: 0,
+            nationalityDiscountPercentage: 0,
+          },
+          baseOverall,
         ),
       0,
     );
@@ -44,7 +61,7 @@ const calculateRawCost = (
 export const calculateInitialBalances = (
   squads: SquadOveralls[],
   baseOverall: number,
-  pricing: TransferPricingConfig,
+  pricing: InitialBalancePricingConfig,
 ): InitialBalance[] => {
   const rawCosts = squads.map((squad) => ({
     squadId: squad.squadId,

@@ -1,24 +1,28 @@
 import { Injectable } from '@nestjs/common';
 import { TournamentsRepository } from '../tournaments.repository';
-import { GoalLeader, GoalLeaderRow, TournamentDashboard } from '../types';
-import { FindTournamentOrThrowUseCase } from './find-tournament-or-throw.use-case';
+import {
+  GoalLeader,
+  GoalLeaderRow,
+  PhaseSummary,
+  TournamentStats,
+} from '../types';
+import { computeRoundProgress } from '../utils';
 import { ResolveGoalLeadersUseCase } from './resolve-goal-leaders.use-case';
 
+// Estatísticas da fase atual (partidas, rodada, artilheiro/garçom e o próximo
+// jogo de algum time com dono) — compõem o GET /tournaments/:id (ver
+// GetTournamentUseCase), que já resolveu o torneio e a fase atual.
 @Injectable()
-export class GetTournamentDashboardUseCase {
+export class GetTournamentStatsUseCase {
   constructor(
     private readonly tournamentsRepository: TournamentsRepository,
-    private readonly findTournamentOrThrowUseCase: FindTournamentOrThrowUseCase,
     private readonly resolveGoalLeadersUseCase: ResolveGoalLeadersUseCase,
   ) {}
 
-  async execute(tournamentId: string): Promise<TournamentDashboard> {
-    const tournament =
-      await this.findTournamentOrThrowUseCase.execute(tournamentId);
-
-    const currentPhase =
-      await this.tournamentsRepository.findLatestPhase(tournamentId);
-
+  async execute(
+    tournament: { id: string; seasonId: string },
+    currentPhase: PhaseSummary | null,
+  ): Promise<TournamentStats> {
     const matches = currentPhase
       ? await this.tournamentsRepository.findMatchesByPhase(currentPhase.id)
       : [];
@@ -42,11 +46,11 @@ export class GetTournamentDashboardUseCase {
     );
 
     const [topScorer] = await this.tournamentsRepository.findTopScorers(
-      tournamentId,
+      tournament.id,
       1,
     );
     const [topAssist] = await this.tournamentsRepository.findTopAssists(
-      tournamentId,
+      tournament.id,
       1,
     );
 
@@ -73,14 +77,10 @@ export class GetTournamentDashboardUseCase {
     };
 
     return {
-      name: tournament.name,
-      format: tournament.format,
-      maxTeams: tournament.maxTeams,
-      createdAt: tournament.createdAt,
-      currentPhase,
       totalMatches: matches.length,
       playedMatches,
       remainingMatches: matches.length - playedMatches,
+      ...computeRoundProgress(matches),
       topScorer: topScorerLeader,
       topAssist: topAssistLeader,
       nextMatch: getNextMatch(),

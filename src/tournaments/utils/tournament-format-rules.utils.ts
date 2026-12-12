@@ -1,7 +1,14 @@
 import { Tournament } from '../../../generated/prisma/client';
 import { GroupStageConfigSchema } from '../schemas';
+import { LEAGUE_PHASE } from './league-phase.utils';
 
-export type TournamentFormat = 'LEAGUE' | 'KNOCKOUT' | 'GROUP_STAGE_KNOCKOUT';
+export type TournamentFormat =
+  | 'LEAGUE'
+  | 'KNOCKOUT'
+  | 'GROUP_STAGE_KNOCKOUT'
+  | 'CHAMPIONS';
+
+type FixedSizeFormat = Exclude<TournamentFormat, 'GROUP_STAGE_KNOCKOUT'>;
 
 type TeamCountRule = {
   allowed: number[];
@@ -15,14 +22,16 @@ type TeamCountRule = {
 // (ver GroupStageConfigSchema), então a validação é feita por
 // isValidGroupStageSetup — que não exige potência de 2 pro classificado
 // total, já que buildGroupStageQualifiersBracket completa o bracket com bye
-// quando precisa (ver nextPowerOfTwo).
-export const TEAM_COUNT_RULES: Record<'LEAGUE' | 'KNOCKOUT', TeamCountRule> = {
+// quando precisa (ver nextPowerOfTwo). CHAMPIONS é um formato
+// fixo de 24 times (ver LEAGUE_PHASE em league-phase.utils.ts).
+export const TEAM_COUNT_RULES: Record<FixedSizeFormat, TeamCountRule> = {
   LEAGUE: { allowed: [4, 8, 12, 16, 20, 24] },
   KNOCKOUT: { allowed: [2, 4, 8, 16, 32, 64] },
+  CHAMPIONS: { allowed: [LEAGUE_PHASE.teamsCount] },
 };
 
 export const isValidMaxTeams = (
-  format: 'LEAGUE' | 'KNOCKOUT',
+  format: FixedSizeFormat,
   maxTeams: number,
 ): boolean => TEAM_COUNT_RULES[format].allowed.includes(maxTeams);
 
@@ -53,14 +62,18 @@ export const nextPowerOfTwo = (n: number): number => {
   return power;
 };
 
-// Quantos times de cada grupo avançam pro mata-mata — null pra qualquer
-// formato que não seja GROUP_STAGE_KNOCKOUT (os outros não têm
-// groupStageConfig). Revalida o JSONB a cada leitura, mesmo princípio de
-// AdvancePhaseUseCase.
+// Quantos times de cada grupo avançam pro mata-mata — null pra LEAGUE e
+// KNOCKOUT. GROUP_STAGE_KNOCKOUT lê do groupStageConfig (revalida o JSONB a
+// cada leitura, mesmo princípio de AdvancePhaseUseCase);
+// CHAMPIONS tem tabela única e corte fixo (top 12 seguem vivos,
+// ver LEAGUE_PHASE).
 export const readQualifiersPerGroup = (
   tournament: Tournament,
-): number | null =>
-  tournament.format === 'GROUP_STAGE_KNOCKOUT'
+): number | null => {
+  if (tournament.format === 'CHAMPIONS') return LEAGUE_PHASE.qualifiers;
+
+  return tournament.format === 'GROUP_STAGE_KNOCKOUT'
     ? GroupStageConfigSchema.parse(tournament.groupStageConfig)
         .qualifiersPerGroup
     : null;
+};

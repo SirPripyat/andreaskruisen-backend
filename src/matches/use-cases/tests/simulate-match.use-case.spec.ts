@@ -14,6 +14,7 @@ jest.mock('@nestjs-cls/transactional', () => ({
 }));
 
 jest.mock('../../utils', () => ({
+  selectLineup: <T>(roster: T[]): T[] => roster,
   simulateMatch: jest.fn().mockReturnValue({
     homeGoals: [{ scorerId: 'home-player', assistId: null }],
     awayGoals: [],

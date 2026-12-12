@@ -13,7 +13,7 @@ import {
   SimulatedMatchResult,
   SimulationRosterPlayer,
 } from '../types';
-import { simulateMatch } from '../utils';
+import { selectLineup, simulateMatch } from '../utils';
 import { simulatePenaltyShootout } from '../utils/simulate-penalties.utils';
 import { AwardMatchPrizesUseCase } from './award-match-prizes.use-case';
 import { GetMatchDetailUseCase } from './get-match-detail.use-case';
@@ -108,7 +108,10 @@ export class SimulateMatchUseCase {
 
     if (!isDrawInKnockout) return null;
 
-    const shootout = simulatePenaltyShootout(homeRoster, awayRoster);
+    const shootout = simulatePenaltyShootout(
+      selectLineup(homeRoster),
+      selectLineup(awayRoster),
+    );
 
     return {
       homeScore: shootout.homeScore,

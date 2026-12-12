@@ -4,6 +4,7 @@ import {
   ActiveSeasonResponseDTO,
   AvatarUploadUrlResponseDTO,
   AvatarUrlResponseDTO,
+  GetDashboardResponseDTO,
   GetMeResponseDTO,
   SelectSeasonResponseDTO,
   UpdateMeRequestDTO,
@@ -67,7 +68,7 @@ export class MeFacade {
     return this.getAvatarUrlUseCase.execute(id);
   }
 
-  getDashboard(id: string) {
-    return this.getDashboardUseCase.execute(id);
+  getDashboard(id: string, seasonId: string): Promise<GetDashboardResponseDTO> {
+    return this.getDashboardUseCase.execute(id, seasonId);
   }
 }

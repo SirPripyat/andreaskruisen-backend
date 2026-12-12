@@ -1,14 +1,15 @@
 import { TransferOriginType, User } from '../../../../generated/prisma/client';
 import {
-  TransferPlayerSummaryResponseDTO,
+  TransferPlayerMovementSummaryResponseDTO,
   TransferTeamSummaryResponseDTO,
 } from './transfer.response-dto';
 
 export type TransferPlayerMovementResponseDTO = {
   transferId: string;
-  player: TransferPlayerSummaryResponseDTO;
   fromTeam: TransferTeamSummaryResponseDTO;
   toTeam: TransferTeamSummaryResponseDTO;
+  outgoingPlayers: TransferPlayerMovementSummaryResponseDTO[];
+  incomingPlayers: TransferPlayerMovementSummaryResponseDTO[];
   requestedBy: Pick<User, 'id' | 'name'>;
   date: Date;
   cost: number;

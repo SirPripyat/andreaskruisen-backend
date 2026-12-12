@@ -11,9 +11,29 @@ export type NegotiationAssignment = {
   // overall usado pra calcular a taxa de negociação quando a janela tem
   // feeEnabled (ver negotiation-fee.utils.ts) — não faz parte do DTO de
   // resposta (outgoingPlayers/incomingPlayers não expõem overall hoje).
-  player: NegotiationPlayerSummaryResponseDTO & { overall: number };
+  // realTeamId/nationalityId vêm de Player (nunca mudam) — usados pela
+  // sobretaxa de time forte e pelo desconto de nacionalidade.
+  player: NegotiationPlayerSummaryResponseDTO & {
+    overall: number;
+    realTeamId: string;
+    nationalityId: string;
+  };
   team: { id: string; name: string; crestUrl: string };
   position: PositionCode;
+  // Posição (sequence) da janela em que o jogador chegou a esse time —
+  // null se ainda não foi negociado nessa temporada (ver
+  // transfer-cooldown.utils.ts).
+  arrivedInWindowSequence: number | null;
+};
+
+// NegotiationAssignment + as regras extras já resolvidas (ver
+// docs/regras-temporada/v1-transferencias.md, seção 9) — mesma ideia de
+// TransferAssignmentWithPricingSnapshot, calculada uma vez em
+// AcceptNegotiationUseCase e reaproveitada pro cálculo da taxa e pro
+// snapshot gravado via TransfersRepository.record.
+export type NegotiationAssignmentWithPricingSnapshot = NegotiationAssignment & {
+  isFromStrongTeam: boolean;
+  nationalityMatches: boolean;
 };
 
 // Forma "achatada" de uma cláusula já validada (ver ProposeNegotiationUseCase),

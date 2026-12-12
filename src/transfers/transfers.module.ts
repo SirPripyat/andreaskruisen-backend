@@ -4,6 +4,7 @@ import { NegotiationWindowModule } from '../negotiation-window/negotiation-windo
 import { RulesetsModule } from '../rulesets/rulesets.module';
 import { SeasonsModule } from '../seasons/seasons.module';
 import { SquadsModule } from '../squads/squads.module';
+import { TeamsModule } from '../teams/teams.module';
 import { UsersModule } from '../users/users.module';
 import { TransfersController } from './transfers.controller';
 import { TransfersFacade } from './transfers.facade';
@@ -22,6 +23,7 @@ import {
     SquadsModule,
     RulesetsModule,
     NegotiationWindowModule,
+    TeamsModule,
     UsersModule,
   ],
   controllers: [TransfersController],
@@ -36,6 +38,6 @@ import {
   // NegotiationsModule injeta TransfersRepository para gravar o Transfer
   // gerado no aceite de uma negociação direta (ver AcceptNegotiationUseCase)
   // — a movimentação é a mesma "tabela de fato", quem muda é só a origem.
-  exports: [TransfersRepository],
+  exports: [TransfersRepository, ListTransfersUseCase],
 })
 export class TransfersModule {}

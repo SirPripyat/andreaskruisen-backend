@@ -10,10 +10,28 @@ import {
   TeamSummary,
 } from './tournaments.type';
 
-export type MyStanding = Pick<
-  GroupStanding,
-  'position' | 'points' | 'goalDifference' | 'last5'
->;
+// ALIVE = ainda disputando (ou já classificado pra próxima fase, que só
+// não foi gerada ainda); ELIMINATED = caiu nessa fase; CHAMPION = ganhou
+// a final (mata-mata) ou terminou em 1º uma LEAGUE encerrada; FINISHED =
+// LEAGUE encerrada fora do 1º lugar (a posição final fica em `position`).
+export type MyStandingStatus = 'ALIVE' | 'ELIMINATED' | 'CHAMPION' | 'FINISHED';
+
+// Situação do meu time na última fase em que ele jogou (não
+// necessariamente a fase atual do torneio — quem caiu nos grupos fica com
+// a classificação do grupo). GROUP traz a posição na tabela; KNOCKOUT traz
+// só a fase (ex.: "Quartas de final") e o status.
+export type MyStanding =
+  | ({
+      type: 'GROUP';
+      phaseName: string;
+      groupLabel: string;
+      status: MyStandingStatus;
+    } & Pick<GroupStanding, 'position' | 'points' | 'goalDifference' | 'last5'>)
+  | {
+      type: 'KNOCKOUT';
+      phaseName: string;
+      status: MyStandingStatus;
+    };
 
 export type TournamentSummary = {
   id: string;
@@ -27,8 +45,13 @@ export type TournamentSummary = {
   // Fase em que o torneio está agora (a de maior order). Fases seguintes só
   // existem depois que a atual termina — ver geração por fase na criação.
   currentPhase: PhaseSummary | null;
-  // Quantos times de cada grupo avançam pro mata-mata — null pra formatos
-  // que não são GROUP_STAGE_KNOCKOUT (ver readQualifiersPerGroup). Usado só
+  // Fases já geradas, ordenadas por order.
+  phases: PhaseSummary[];
+  // Mandantes dos jogos sem adversário (bye) no 1º mata-mata — vazio
+  // enquanto o mata-mata não existe.
+  byeTeamIds: string[];
+  // Quantos times de cada grupo avançam pro mata-mata — null pra LEAGUE e
+  // KNOCKOUT, 12 fixo pra CHAMPIONS (ver readQualifiersPerGroup). Usado só
   // pela UI pra saber quantas linhas da tabela de grupos marcar como
   // classificadas.
   qualifiersPerGroup: number | null;
@@ -126,27 +149,30 @@ export type NextMatchSummary = {
 
 // Visão do torneio do ponto de vista do meu time (ver ListMyTournamentsUseCase):
 // mesmos campos de TournamentSummary, mais minha posição na fase atual e meu
-// próximo confronto. myStanding é null quando a fase atual é mata-mata (não
-// existe classificação ali) ou quando ainda não há fase gerada.
+// próximo confronto. myStanding é null quando ainda não há fase gerada com
+// o meu time.
 export type MyTournamentSummary = TournamentSummary & {
   myStanding: MyStanding | null;
   nextMatch: NextMatchSummary | null;
 };
 
-export type TournamentDashboard = {
-  name: string;
-  format: TournamentFormat;
-  maxTeams: number;
-  createdAt: Date;
-  // Fase em que o torneio está agora (a de maior order).
-  currentPhase: PhaseSummary | null;
+// Estatísticas da fase atual do torneio (ver GetTournamentStatsUseCase).
+export type TournamentStats = {
   totalMatches: number;
   playedMatches: number;
   remainingMatches: number;
+  // Maior round entre as partidas disputadas da fase atual (0 se nenhuma) e
+  // maior round entre todas — null quando a fase não tem rodada (mata-mata).
+  // Byes entram nas contagens de partidas (só existem no mata-mata).
+  currentRound: number | null;
+  totalRounds: number | null;
   topScorer: GoalLeader | null;
   topAssist: GoalLeader | null;
   nextMatch: NextMatchSummary | null;
 };
+
+// GET /tournaments/:id — o torneio com as estatísticas da fase atual.
+export type TournamentDetail = TournamentSummary & TournamentStats;
 
 export type TeamTitle = {
   tournamentId: string;
@@ -176,7 +202,7 @@ export type HallOfFameLeader = GoalLeader & {
 
 // Líderes de gols/assistências de uma temporada, somados entre todos os
 // torneios já encerrados daquele formato (ver GetHallOfFameUseCase) — não
-// de um torneio só, como GoalLeader em TournamentDashboard.
+// de um torneio só, como GoalLeader em TournamentStats.
 export type HallOfFame = {
   topScorers: HallOfFameLeader[];
   topAssists: HallOfFameLeader[];

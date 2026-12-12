@@ -42,11 +42,51 @@ const CouponSchema = z.object({
   cap: z.number().int().nonnegative(),
 });
 
+// Cooldown de transferência (ver transfer-cooldown.utils.ts): um jogador
+// que chegou a um time numa janela só pode ser negociado de novo depois
+// que `windows` outras janelas tiverem aberto (a própria janela de chegada
+// não conta). 0 = sem cooldown, qualquer jogador pode ser negociado de
+// novo na janela seguinte. Default 0 preserva o comportamento de qualquer
+// ruleset salvo antes dessa regra existir — ver nota sobre .default()
+// abaixo.
+const TransferCooldownSchema = z.object({
+  windows: z.number().int().nonnegative(),
+});
+
+// Sobretaxa por contratar jogador de um dos `count` times reais mais
+// fortes do sistema (por overall médio do elenco, ver
+// TeamsRepository.findTopStrongestTeamIds) — soma `surcharge` moedas por
+// jogador que entra nessas condições, além do custo normal. Default
+// count=0 desliga a regra (nenhum time entra no recorte).
+const StrongTeamsSchema = z.object({
+  count: z.number().int().nonnegative(),
+  surcharge: z.number().int().nonnegative(),
+});
+
+// Desconto percentual sobre a taxa progressiva quando o jogador que entra
+// tem a mesma nacionalidade da liga do time do squad que está contratando
+// (ver transfer-pricing.utils.ts, applyNationalityDiscount). Numa troca
+// multi-jogador, o desconto é proporcional: só a fração dos jogadores que
+// entram com nacionalidade compatível. Default 0 desliga a regra.
+const NationalityDiscountSchema = z.object({
+  percentage: z.number().int().min(0).max(100),
+});
+
 export const RulesetPayloadSchema = z.object({
   prizes: RulesetPrizeTableSchema,
   transferPricing: TransferPricingSchema,
   initialBalance: InitialBalanceSchema,
   coupon: CouponSchema,
+  // .default(): essas 3 seções não existiam em ruleset nenhum antes dessa
+  // feature (ver docs/regras-temporada/v1-transferencias.md). Sem default,
+  // GetActiveRulesetUseCase.execute() quebraria pra toda season criada
+  // antes de hoje, porque o payload salvo no banco não tem essas chaves.
+  // Com o default em 0, o comportamento de qualquer season antiga continua
+  // idêntico ao de antes (sem cooldown, sem sobretaxa, sem desconto) até
+  // alguém versionar um novo ruleset pra ela com valores reais.
+  transferCooldown: TransferCooldownSchema.default({ windows: 0 }),
+  strongTeams: StrongTeamsSchema.default({ count: 0, surcharge: 0 }),
+  nationalityDiscount: NationalityDiscountSchema.default({ percentage: 0 }),
 });
 
 export type RulesetPrizeTable = z.infer<typeof RulesetPrizeTableSchema>;
@@ -62,10 +102,18 @@ export type RulesetTransferPricing = {
 
 export type RulesetInitialBalance = z.infer<typeof InitialBalanceSchema>;
 export type RulesetCoupon = z.infer<typeof CouponSchema>;
+export type RulesetTransferCooldown = z.infer<typeof TransferCooldownSchema>;
+export type RulesetStrongTeams = z.infer<typeof StrongTeamsSchema>;
+export type RulesetNationalityDiscount = z.infer<
+  typeof NationalityDiscountSchema
+>;
 
 export type RulesetPayload = {
   prizes: RulesetPrizeTable;
   transferPricing: RulesetTransferPricing;
   initialBalance: RulesetInitialBalance;
   coupon: RulesetCoupon;
+  transferCooldown: RulesetTransferCooldown;
+  strongTeams: RulesetStrongTeams;
+  nationalityDiscount: RulesetNationalityDiscount;
 };

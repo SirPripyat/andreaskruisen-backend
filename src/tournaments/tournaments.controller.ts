@@ -3,6 +3,8 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
@@ -22,6 +24,8 @@ import {
 import {
   CreateTournamentRequestDTO,
   CreateTournamentSchema,
+  DrawPreviewRequestDTO,
+  DrawPreviewSchema,
   GetHallOfFameRequestDTO,
   GetHallOfFameSchema,
   GetSituationRequestDTO,
@@ -48,6 +52,17 @@ export class TournamentsController {
     dto: CreateTournamentRequestDTO,
   ) {
     return this.facade.create(request.seasonId, dto);
+  }
+
+  @Post('draw-preview')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  drawPreview(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Body(new ZodValidationPipe(DrawPreviewSchema))
+    dto: DrawPreviewRequestDTO,
+  ) {
+    return this.facade.drawPreview(request.seasonId, dto);
   }
 
   @Get()
@@ -128,11 +143,6 @@ export class TournamentsController {
   @Get(':id/top-assists')
   getTopAssists(@Param('id') id: string) {
     return this.facade.getTopAssists(id);
-  }
-
-  @Get(':id/dashboard')
-  getDashboard(@Param('id') id: string) {
-    return this.facade.getDashboard(id);
   }
 
   @Patch(':id')

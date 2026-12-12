@@ -10,6 +10,7 @@ import {
   GetTeamStatsUseCase,
   GetTeamTitlesUseCase,
   GetTeamUseCase,
+  ListTeamMatchesUseCase,
   ListTeamsUseCase,
   UpdateTeamUseCase,
 } from './use-cases';
@@ -23,6 +24,7 @@ import {
     FindTeamOrThrowUseCase,
     GetTeamStatsUseCase,
     ListTeamsUseCase,
+    ListTeamMatchesUseCase,
     GetTeamUseCase,
     GetTeamTitlesUseCase,
     UpdateTeamUseCase,

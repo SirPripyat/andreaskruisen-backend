@@ -26,6 +26,29 @@ As contratações realizadas no mercado tradicional funcionam por meio da troca 
 
 **Exemplo:** trocar um jogador 80 por um jogador 90 custa 100 moedas de diferença + 50 de taxa, totalizando **150 moedas**.
 
+### Troca multi-jogador (até 2 de cada lado)
+
+Quando a troca envolve mais de um jogador de um dos lados, a diferença de overall sai de um **pareamento ordenado**, não da soma dos overalls:
+
+1. Cada lado é ordenado do maior overall para o menor.
+2. Os jogadores são pareados por posto (melhor que entra contra melhor que sai, segundo contra segundo) e cada par cobra apenas o upgrade — par em que o jogador que entra é pior conta 0, para um par ruim não subsidiar um par bom.
+3. O jogador que sobra sem par é medido contra o **overall-base da economia** (o mesmo `initialBalance.baseOverall` do saldo inicial): entrando, soma o que tem acima da base; saindo, desconta o que tem acima da base.
+4. A diferença final (nunca negativa) entra na fórmula normal: `(diferença × 10) + taxa progressiva`.
+
+Somar os overalls dos dois lados não funciona com lados de tamanhos diferentes, porque mistura qualidade com quantidade: cada jogador extra entregue inflaria a soma de saída em ~80 pontos e apagaria a diferença de overall real, deixando uma troca de 2 por 1 sair pela taxa mínima.
+
+**Exemplos** (base 79, 10 moedas por ponto):
+
+| Saem | Entram | Pareamento | Diferença | Custo total |
+|---|---|---|---:|---:|
+| 75, 70 | 90 | par (90 contra 75) = 15; extra 70 abaixo da base | 15 | 200 |
+| 85, 82 | 95 | par (95 contra 85) = 10; extra 82 abate 3 | 7 | 100 |
+| 90 | 82, 80 | par (82 contra 90) = 0; extra 80 soma 1 | 1 | 20 |
+| 80 | 55, 50 | par (55 contra 80) = 0; extra 50 abaixo da base | 0 | 10 |
+| 90, 70 | 95, 60 | par (95 contra 90) = 5; par (60 contra 70) = 0 | 5 | 70 |
+
+Na **negociação direta** entre participantes não há preço fixo, mas quando a janela de negociação cobra taxa ela usa o mesmo pareamento: calcula-se o ganho de cada lado e a taxa é cobrada de quem levou vantagem, pela faixa correspondente à diferença entre os dois ganhos.
+
 ## 2. Negociações entre clubes participantes
 
 Os participantes poderão negociar livremente jogadores entre seus clubes, sem utilizar obrigatoriamente o sistema de troca do mercado tradicional.
@@ -158,6 +181,39 @@ O cupom zera só a taxa, não a diferença de overall.
 - **Rescisão automática:** jogador tem cláusula de rescisão de 60 moedas — qualquer clube pode pagar esse valor direto ao clube atual para destravá-lo, sem precisar negociar.
 - **Intransferível:** Clube marca seu atacante titular como intransferível na fase 4 — nenhuma oferta, nem do mercado tradicional, pode ser aceita até a fase seguinte.
 - **Fidelidade:** jogador completa 4 fases seguidas no mesmo clube → uma eventual venda futura dele tem a taxa progressiva reduzida em uma faixa (ex.: de "30 moedas" para "20 moedas").
+
+## 9. Cooldown, sobretaxa de time forte e desconto de nacionalidade
+
+Três regras **já implementadas no código**, diferente das extensões propostas das seções 7 e 8. Valem tanto pro mercado tradicional quanto pra negociações diretas (seção 2) quando a janela cobra taxa.
+
+### 9.1 Cooldown de transferência
+
+Jogador que chega a um time numa janela de negociação não pode ser negociado de novo (nem no mercado, nem em negociação direta) até que `windows` janelas tenham aberto depois da sua chegada — a própria janela de chegada não entra na contagem. `windows` é configurável no ruleset (`transferCooldown.windows`); 0 desliga a regra.
+
+**Exemplo:** cooldown de 2 janelas, jogador chega na janela 5 → ainda travado nas janelas 5 e 6, libera a partir da janela 7.
+
+O elenco inicial da temporada nunca trava, mesmo que o cooldown esteja ligado — a trava só vale pra quem chegou via troca dentro de uma janela.
+
+### 9.2 Sobretaxa por time forte
+
+Jogador cujo time real (dado do SoFIFA, nunca o elenco da fantasy league) está entre os `count` times reais com maior overall médio do sistema custa `surcharge` moedas extras por jogador, somado ao custo normal (diferença de overall + taxa progressiva). `count` e `surcharge` são configuráveis no ruleset (`strongTeams`); `count = 0` desliga a regra. O ranking de times mais fortes é recalculado a cada troca — não é fixo por temporada.
+
+**Exemplo:** `count = 10`, `surcharge = 20`. Contratar um jogador do 3º time mais forte do sistema (overall 85, diferença de 5 contra o jogador que sai) custa `5×10 + 20 (taxa) + 20 (sobretaxa) = 90` moedas.
+
+### 9.3 Desconto por nacionalidade
+
+Jogador que entra com a mesma nacionalidade da liga do time que está contratando (não do elenco da fantasy league, do **Team** real associado ao squad) recebe um desconto percentual sobre a taxa progressiva — nunca sobre o custo da diferença de overall, nem sobre a sobretaxa de time forte. Percentual configurável no ruleset (`nationalityDiscount.percentage`); 0 desliga a regra.
+
+Numa troca multi-jogador, o desconto é proporcional: só a fração dos jogadores que entram com nacionalidade compatível.
+
+**Exemplo:** desconto de 50%, contratação com diferença de 3 (taxa normal de 20) de um jogador com a mesma nacionalidade do time → taxa final de 10.
+
+### Interação entre as três regras e o cupom
+
+- O cupom de isenção (seção 3) zera a taxa progressiva **e** a sobretaxa de time forte juntas — ele continua sem afetar o custo da diferença de overall.
+- O desconto de nacionalidade só reduz a taxa progressiva; não reduz a sobretaxa de time forte.
+- Numa negociação direta, as duas regras são aplicadas só sobre os jogadores que o lado que **paga a taxa** recebeu — nunca sobre os que ele entregou.
+- A auditoria audita essas duas regras pelo que foi **snapshotado no momento da troca** (`isFromStrongTeam`/`nationalityMatches` em `TransferOutgoingPlayer`/`TransferIncomingPlayer`), nunca recalculando com o ranking de times atual — senão uma transferência de anos atrás divergiria só porque o scraper atualizou overalls depois.
 
 ## Pontos em aberto para modelagem
 

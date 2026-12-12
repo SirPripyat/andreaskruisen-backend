@@ -77,3 +77,15 @@ export type TournamentPrizeType =
   | 'PRIZE_PHASE'
   | 'CHAMPION'
   | 'RUNNER_UP';
+
+// Fase com os mandantes dos jogos sem adversário (bye — ver
+// buildGroupStageQualifiersBracket). Só fases KNOCKOUT têm bye.
+export type PhaseWithByes = PhaseSummary & { byeTeamIds: string[] };
+
+// currentPhase/phases/byeTeamIds de TournamentSummary, derivados de uma
+// única leitura das fases (ver toPhaseOverview).
+export type TournamentPhaseOverview = {
+  currentPhase: PhaseSummary | null;
+  phases: PhaseSummary[];
+  byeTeamIds: string[];
+};

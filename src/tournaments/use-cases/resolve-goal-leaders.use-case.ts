@@ -6,7 +6,7 @@ import { toPlayerOption } from '../utils';
 // Resolve um ranking de GoalLeaderRow (artilheiros/assistências) pro jogador
 // e time completos exibidos no front — usado tanto pro ranking do torneio
 // inteiro quanto pro de um time específico (ver GetTopScorersUseCase,
-// GetTopAssistsUseCase, GetTeamStatsUseCase e GetTournamentDashboardUseCase).
+// GetTopAssistsUseCase, GetTeamStatsUseCase e GetTournamentStatsUseCase).
 // O time vem do próprio leader.teamId (snapshot de Goal.teamId), não de
 // player.teamId: este nunca reflete o time da época do gol, só o time atual
 // real do jogador (ver GoalLeaderRow).

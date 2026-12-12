@@ -3,6 +3,7 @@ import { TransactionHost } from '@nestjs-cls/transactional';
 import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
 import {
   CoinTransaction,
+  Confederation,
   PhaseType,
   Prisma,
   PrismaClient,
@@ -14,7 +15,9 @@ import {
   GroupPhaseMatch,
   MatchWithTeams,
   PhaseSummary,
+  PhaseWithByes,
   PlayerSummary,
+  SquadPlayerRating,
   TeamOwner,
   TeamSummary,
   TournamentPrizeType,
@@ -187,6 +190,24 @@ export class TournamentsRepository {
     });
   }
 
+  // Última fase em que o time tem partida — quem caiu antes da fase atual
+  // fica com a fase em que foi eliminado.
+  findLatestPhaseForTeam(
+    tournamentId: string,
+    teamId: string,
+  ): Promise<PhaseSummary | null> {
+    return this.txHost.tx.phase.findFirst({
+      where: {
+        tournamentId,
+        matches: {
+          some: { OR: [{ homeTeamId: teamId }, { awayTeamId: teamId }] },
+        },
+      },
+      orderBy: { order: 'desc' },
+      select: { id: true, type: true, order: true, name: true },
+    });
+  }
+
   findPhaseByOrder(
     tournamentId: string,
     order: number,
@@ -203,6 +224,25 @@ export class TournamentsRepository {
       orderBy: { order: 'asc' },
       select: { id: true, type: true, order: true, name: true },
     });
+  }
+
+  async findPhasesWithByes(tournamentId: string): Promise<PhaseWithByes[]> {
+    const phases = await this.txHost.tx.phase.findMany({
+      where: { tournamentId },
+      orderBy: { order: 'asc' },
+      select: {
+        id: true,
+        type: true,
+        order: true,
+        name: true,
+        matches: { where: { awayTeamId: null }, select: { homeTeamId: true } },
+      },
+    });
+
+    return phases.map(({ matches, ...phase }) => ({
+      ...phase,
+      byeTeamIds: matches.map((match) => match.homeTeamId),
+    }));
   }
 
   async findGroupMatches(
@@ -271,6 +311,99 @@ export class TournamentsRepository {
       where: { id: { in: teamIds } },
       select: { id: true, name: true, crestUrl: true },
     });
+  }
+
+  // Confederação de cada time, herdada do país da liga (Team -> League ->
+  // Nationality). Null quando a liga não tem país ou o país ainda não foi
+  // classificado. Time inexistente simplesmente não aparece no Map.
+  async findConfederationsByTeamIds(
+    teamIds: string[],
+  ): Promise<Map<string, Confederation | null>> {
+    const teams = await this.txHost.tx.team.findMany({
+      where: { id: { in: teamIds } },
+      select: {
+        id: true,
+        league: { select: { country: { select: { confederation: true } } } },
+      },
+    });
+
+    return new Map(
+      teams.map((team) => [
+        team.id,
+        team.league.country?.confederation ?? null,
+      ]),
+    );
+  }
+
+  // Times de cada confederação pedida que têm elenco nessa temporada —
+  // candidatos do sorteio por cota (ver fillTeamsByConfederationQuota). Time
+  // sem nenhum PlayerTeamAssignment na temporada (ex.: importado depois que
+  // ela começou) fica de fora: não teria jogador pra entrar em campo.
+  async findTeamIdsByConfederations(
+    confederations: Confederation[],
+    seasonId: string,
+  ): Promise<Map<Confederation, string[]>> {
+    const teams = await this.txHost.tx.team.findMany({
+      where: {
+        league: { country: { confederation: { in: confederations } } },
+        seasonAssignments: { some: { seasonId } },
+      },
+      select: {
+        id: true,
+        league: { select: { country: { select: { confederation: true } } } },
+      },
+    });
+
+    const byConfederation = new Map<Confederation, string[]>(
+      confederations.map((confederation) => [confederation, []]),
+    );
+
+    for (const team of teams) {
+      const confederation = team.league.country?.confederation;
+      if (confederation) byConfederation.get(confederation)?.push(team.id);
+    }
+
+    return byConfederation;
+  }
+
+  // Candidatos do sorteio livre (sem cotas): qualquer time com elenco nessa
+  // temporada, pelo mesmo critério de findTeamIdsByConfederations.
+  async findTeamIdsWithSquadInSeason(seasonId: string): Promise<string[]> {
+    const teams = await this.txHost.tx.team.findMany({
+      where: { seasonAssignments: { some: { seasonId } } },
+      select: { id: true },
+    });
+
+    return teams.map((team) => team.id);
+  }
+
+  // Elenco de cada time NESSA temporada (PlayerTeamAssignment, já com as
+  // trocas aplicadas), com o overall atual de cada jogador — insumo da força
+  // do elenco pros potes da fase de liga (ver squadStrength).
+  async findSquadPlayerRatingsByTeamIds(
+    teamIds: string[],
+    seasonId: string,
+  ): Promise<Map<string, SquadPlayerRating[]>> {
+    const assignments = await this.txHost.tx.playerTeamAssignment.findMany({
+      where: { seasonId, teamId: { in: teamIds } },
+      select: {
+        teamId: true,
+        isStarter: true,
+        player: { select: { latestOverallRating: true } },
+      },
+    });
+
+    const byTeam = new Map<string, SquadPlayerRating[]>(
+      teamIds.map((teamId) => [teamId, []]),
+    );
+
+    for (const assignment of assignments)
+      byTeam.get(assignment.teamId)?.push({
+        overall: assignment.player.latestOverallRating,
+        isStarter: assignment.isStarter,
+      });
+
+    return byTeam;
   }
 
   async hasLaterPhase(

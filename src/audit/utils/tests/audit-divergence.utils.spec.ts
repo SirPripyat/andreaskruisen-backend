@@ -4,11 +4,17 @@ import {
   resolveTransferAuditFinding,
 } from '../audit-divergence.utils';
 
+const player = (overall: number) => ({
+  overall,
+  isFromStrongTeam: false,
+  nationalityMatches: false,
+});
+
 const baseTransfer: TransferForAudit = {
   id: 't1',
   createdAt: new Date('2026-01-01T00:00:00Z'),
-  outgoingOverallSum: 80,
-  incomingOverallSum: 85,
+  outgoingPlayers: [player(80)],
+  incomingPlayers: [player(85)],
   useCoupon: false,
   feeEnabled: true,
   recordedCost: 70,
@@ -47,8 +53,8 @@ const baseNegotiation: DirectNegotiationForAudit = {
   coinTransactionCount: 2,
   coinTransactionSum: 0,
   resolvedAt: new Date('2026-01-01T00:00:00Z'),
-  outgoingOverallSum: 80,
-  incomingOverallSum: 85,
+  outgoingPlayers: [player(80)],
+  incomingPlayers: [player(85)],
   feeEnabled: true,
   recordedFee: 20,
 };

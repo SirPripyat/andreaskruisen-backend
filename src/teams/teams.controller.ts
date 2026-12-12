@@ -18,6 +18,9 @@ import {
   SeasonContextGuard,
 } from '../seasons/season-context.guard';
 import {
+  ListTeamMatchesRequestDTO,
+  ListTeamMatchesResponseDTO,
+  ListTeamMatchesSchema,
   ListTeamsRequestDTO,
   ListTeamsSchema,
   UpdateTeamRequestDTO,
@@ -49,6 +52,15 @@ export class TeamsController {
   @Get(':id/titles')
   async getTitles(@Param('id') id: string) {
     return this.facade.getTitles(id);
+  }
+
+  @Get(':id/matches')
+  async listMatches(
+    @Param('id') id: string,
+    @Query(new ZodValidationPipe(ListTeamMatchesSchema))
+    query: ListTeamMatchesRequestDTO,
+  ): Promise<ListTeamMatchesResponseDTO> {
+    return this.facade.listMatches(id, query);
   }
 
   @Patch(':id')

@@ -102,10 +102,25 @@ enum Formation {
   FIVE_FOUR_ONE_LOSANGO        @map("5-4-1 Losango")
 }
 
+// Confederação continental da FIFA. Fica no país (Nationality) e não no
+// Team: o time herda pela liga (Team -> League -> Nationality). Usada nas
+// cotas por região na montagem de torneio (ver CreateTournamentUseCase).
+enum Confederation {
+  UEFA
+  CONMEBOL
+  CONCACAF
+  CAF
+  AFC
+  OFC
+}
+
 model Nationality {
-  id      String @id @default(uuid()) @db.Uuid
-  name    String @unique
-  flagUrl String
+  id            String         @id @default(uuid()) @db.Uuid
+  name          String         @unique
+  flagUrl       String
+  // Null pra país ainda não classificado (ex.: país novo criado pelo
+  // scraper) — times de ligas desse país ficam fora do sorteio por cota.
+  confederation Confederation?
 
   // Coluna gerada pelo Postgres (lower(unaccent(name))), mantida só pra
   // busca por nome ignorar acento (ver migration add_name_search_unaccent).
@@ -636,32 +651,37 @@ enum TournamentFormat {
   LEAGUE
   KNOCKOUT
   GROUP_STAGE_KNOCKOUT
+  // Modelo da Champions: fase de liga com tabela única (cada time enfrenta 1
+  // adversário de cada pote de força), playoff pros do meio da tabela e
+  // mata-mata em jogo único. Formato fixo — ver LEAGUE_PHASE em
+  // league-phase.utils.ts.
+  CHAMPIONS
 }
 
 // Um torneio dentro de uma temporada, com um conjunto fixo de times (ver
 // TournamentTeam). Nem todo time do torneio tem dono: times sem Squad
 // correspondente na mesma temporada são "máquinas" (CPU).
 model Tournament {
-  id         String           @id @default(uuid()) @db.Uuid
-  seasonId   String           @db.Uuid
-  season     Season           @relation(fields: [seasonId], references: [id])
-  name       String
-  format     TournamentFormat
+  id               String           @id @default(uuid()) @db.Uuid
+  seasonId         String           @db.Uuid
+  season           Season           @relation(fields: [seasonId], references: [id])
+  name             String
+  format           TournamentFormat
   // Limite de times no torneio, validado contra as faixas do formato
   // (ver TEAM_COUNT_RULES em tournament-format-rules.ts).
-  maxTeams   Int
+  maxTeams         Int
   // Configuração da fase de grupos, só preenchida quando format =
   // GROUP_STAGE_KNOCKOUT (tamanho do grupo, nº de classificados, ida e
   // volta, se os times de participantes ficam concentrados no sorteio) —
   // validada por GroupStageConfigSchema antes de gravar, e revalidada
   // sempre que lida (ver AdvancePhaseUseCase), nunca confiada como está.
   groupStageConfig Json?
-  createdAt  DateTime         @default(now())
+  createdAt        DateTime         @default(now())
   // Encerramento explícito (ver FinishTournamentUseCase): null = em
   // andamento. Travado só quando setado — sem isso, a final de um mata-mata
   // podia ter o placar reeditado pra sempre (nunca existe fase seguinte que
   // a trave via hasLaterPhase).
-  finishedAt DateTime?
+  finishedAt       DateTime?
 
   teams  TournamentTeam[]
   phases Phase[]
@@ -810,6 +830,15 @@ model PlayerTeamAssignment {
   // a posição natural do jogador (PlayerPosition) nunca muda.
   lineupPosition PositionCode?
 
+  // Janela de negociação em que o jogador chegou a este time (ver
+  // TransfersRepository.record, que estampa isso em toda movimentação —
+  // mercado ou negociação). Null = ainda não foi negociado nessa temporada
+  // (elenco inicial), e por isso nunca trava por cooldown (ver
+  // transfer-cooldown.utils.ts): a trava de X janelas só vale pra quem já
+  // entrou via troca.
+  arrivedInWindowId String?            @db.Uuid
+  arrivedInWindow   NegotiationWindow? @relation(fields: [arrivedInWindowId], references: [id])
+
   @@unique([seasonId, playerId])
   @@index([seasonId, teamId])
 }
@@ -896,6 +925,17 @@ model TransferOutgoingPlayer {
   player     Player   @relation(fields: [playerId], references: [id])
   overall    Int
 
+  // Snapshot das regras extras do ruleset vigente na troca (ver
+  // docs/regras-temporada/v1-transferencias.md, seção 9), calculado no
+  // momento igual a `overall` — nunca recalculado com dados atuais.
+  // Necessário porque "os N times mais fortes do sistema" muda toda vez
+  // que o scraper atualiza overall (ver TeamsRepository.
+  // findTopStrongestTeamIds): sem o snapshot, a auditoria de uma
+  // transferência antiga divergiria só por drift do ranking, sem
+  // relação nenhuma com a operação em si.
+  isFromStrongTeam   Boolean @default(false)
+  nationalityMatches Boolean @default(false)
+
   @@index([transferId])
 }
 
@@ -908,6 +948,10 @@ model TransferIncomingPlayer {
   playerId   String   @db.Uuid
   player     Player   @relation(fields: [playerId], references: [id])
   overall    Int
+
+  // Ver comentário equivalente em TransferOutgoingPlayer.
+  isFromStrongTeam   Boolean @default(false)
+  nationalityMatches Boolean @default(false)
 
   @@index([transferId])
 }
@@ -1089,6 +1133,14 @@ model NegotiationWindow {
   seasonId String @db.Uuid
   season   Season @relation(fields: [seasonId], references: [id])
 
+  // Posição sequencial da janela dentro da season (1ª, 2ª, 3ª...), atribuída
+  // na abertura (ver NegotiationWindowRepository.open). Existe só pra dar ao
+  // cooldown de transferência (ver PlayerTeamAssignment.arrivedInWindowId)
+  // uma régua estável pra contar "quantas janelas se abriram desde que o
+  // jogador chegou" — comparar openedAt direto funcionaria também, mas um
+  // inteiro é mais simples de somar/comparar no domínio.
+  sequence Int
+
   feeEnabled Boolean
 
   openedAt       DateTime @default(now())
@@ -1099,5 +1151,8 @@ model NegotiationWindow {
   closedByUserId String?   @db.Uuid
   closedBy       User?     @relation("NegotiationWindowClosedBy", fields: [closedByUserId], references: [id])
 
+  playerArrivals PlayerTeamAssignment[]
+
+  @@unique([seasonId, sequence])
   @@index([seasonId, closedAt])
 }

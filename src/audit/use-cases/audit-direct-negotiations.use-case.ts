@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { calculateDirectNegotiationFee } from '../../negotiations/utils/negotiation-fee.utils';
 import { GetActiveRulesetUseCase } from '../../rulesets/use-cases';
-import { progressiveFee } from '../../transfers/utils/transfer-pricing.utils';
 import { AuditRepository } from '../audit.repository';
 import { AuditFinding, DirectNegotiationForAudit } from '../types';
 import { resolveDirectNegotiationAuditFinding } from '../utils';
@@ -35,26 +35,46 @@ export class AuditDirectNegotiationsUseCase {
     return findings;
   }
 
+  // outgoingPlayers/incomingPlayers já trazem isFromStrongTeam/
+  // nationalityMatches snapshotados na hora do aceite (ver
+  // TransfersRepository.record) — nunca recalculados com a força atual
+  // do time (ver docs/regras-temporada/v1-transferencias.md, seção 9).
+  // squadId do retorno não importa aqui: AuditDirectNegotiationsUseCase
+  // só confere o valor da taxa, não quem pagou.
   private async resolveExpectedFee(
     seasonId: string,
     negotiation: DirectNegotiationForAudit,
   ): Promise<number> {
-    const { outgoingOverallSum, incomingOverallSum } = negotiation;
+    const { outgoingPlayers, incomingPlayers } = negotiation;
 
     if (
       !negotiation.feeEnabled ||
-      outgoingOverallSum === null ||
-      incomingOverallSum === null
+      outgoingPlayers.length === 0 ||
+      incomingPlayers.length === 0
     )
       return 0;
 
-    const { transferPricing } = await this.getActiveRulesetUseCase.execute(
+    const {
+      transferPricing,
+      initialBalance,
+      strongTeams,
+      nationalityDiscount,
+    } = await this.getActiveRulesetUseCase.execute(
       seasonId,
       negotiation.resolvedAt ?? undefined,
     );
 
-    const diff = Math.abs(incomingOverallSum - outgoingOverallSum);
-
-    return progressiveFee(diff, transferPricing.progressiveFeeBands);
+    return calculateDirectNegotiationFee(
+      {
+        proposingSquadId: 'proposing',
+        targetSquadId: 'target',
+        outgoingPlayers,
+        incomingPlayers,
+      },
+      transferPricing.progressiveFeeBands,
+      initialBalance.baseOverall,
+      strongTeams.surcharge,
+      nationalityDiscount.percentage,
+    ).amount;
   }
 }

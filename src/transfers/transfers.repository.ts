@@ -5,12 +5,21 @@ import {
   CoinTransactionType,
   CouponTransactionType,
   PositionCode,
+  Prisma,
   PrismaClient,
   TransferOriginType,
 } from '../../generated/prisma/client';
 import { TransferResponseDTO } from './dto/response';
-import { TransferAssignment } from './types';
+import {
+  TransferAssignment,
+  TransferAssignmentWithPricingSnapshot,
+} from './types';
 import { canGrantCoupon } from './utils/transfer-coupon.utils';
+
+const buildTeamWhere = (teamId?: string): Prisma.TransferWhereInput =>
+  teamId
+    ? { OR: [{ outgoingTeamId: teamId }, { incomingTeamId: teamId }] }
+    : {};
 
 const TRANSFER_INCLUDE = {
   requestedBy: { select: { id: true, name: true } },
@@ -73,10 +82,13 @@ export class TransfersRepository {
             name: true,
             photoUrl: true,
             latestOverallRating: true,
+            teamId: true,
+            nationalityId: true,
             positions: { select: { position: true, isPrimary: true } },
           },
         },
         team: { select: { id: true, name: true, crestUrl: true } },
+        arrivedInWindow: { select: { sequence: true } },
       },
     });
 
@@ -92,9 +104,12 @@ export class TransfersRepository {
         name: assignment.player.name,
         photoUrl: assignment.player.photoUrl,
         overall: assignment.player.latestOverallRating,
+        realTeamId: assignment.player.teamId,
+        nationalityId: assignment.player.nationalityId,
       },
       team: assignment.team,
       position: primary?.position ?? 'ATA',
+      arrivedInWindowSequence: assignment.arrivedInWindow?.sequence ?? null,
     };
   }
 
@@ -149,10 +164,20 @@ export class TransfersRepository {
     teamBId: string;
     // Vazio numa compra/venda pura nascida de negociação direta — 1
     // elemento no caso comum, até 2 no mercado tradicional multi-jogador
-    // (ver v1-transferencias.md).
-    outgoing: TransferAssignment[];
-    incoming: TransferAssignment[];
+    // (ver v1-transferencias.md). Já com isFromStrongTeam/nationalityMatches
+    // resolvidos (ver ResolveTransferUseCase/AcceptNegotiationUseCase) —
+    // é esse valor que vai pro snapshot gravado em
+    // TransferOutgoingPlayer/IncomingPlayer, nunca recalculado aqui.
+    outgoing: TransferAssignmentWithPricingSnapshot[];
+    incoming: TransferAssignmentWithPricingSnapshot[];
     feeEnabled: boolean;
+    // Janela de negociação em que essa movimentação acontece — gravada em
+    // PlayerTeamAssignment.arrivedInWindowId pra todo jogador que muda de
+    // time aqui (ver transfer-cooldown.utils.ts). Vem de
+    // GetOpenNegotiationWindowUseCase: ResolveTransferUseCase e
+    // AcceptNegotiationUseCase já exigem uma janela aberta antes de chegar
+    // aqui, então nunca é null.
+    windowId: string;
     coinTransactions: Array<{
       squadId: string;
       type: CoinTransactionType;
@@ -174,6 +199,7 @@ export class TransfersRepository {
       outgoing,
       incoming,
       feeEnabled,
+      windowId,
       coinTransactions,
       couponTransactions,
     } = params;
@@ -183,7 +209,7 @@ export class TransfersRepository {
         where: {
           seasonId_playerId: { seasonId, playerId: assignment.player.id },
         },
-        data: { teamId: teamBId },
+        data: { teamId: teamBId, arrivedInWindowId: windowId },
       });
     }
 
@@ -192,7 +218,7 @@ export class TransfersRepository {
         where: {
           seasonId_playerId: { seasonId, playerId: assignment.player.id },
         },
-        data: { teamId: teamAId },
+        data: { teamId: teamAId, arrivedInWindowId: windowId },
       });
     }
 
@@ -214,12 +240,16 @@ export class TransfersRepository {
           create: outgoing.map((assignment) => ({
             playerId: assignment.player.id,
             overall: assignment.player.overall,
+            isFromStrongTeam: assignment.isFromStrongTeam,
+            nationalityMatches: assignment.nationalityMatches,
           })),
         },
         incomingPlayers: {
           create: incoming.map((assignment) => ({
             playerId: assignment.player.id,
             overall: assignment.player.overall,
+            isFromStrongTeam: assignment.isFromStrongTeam,
+            nationalityMatches: assignment.nationalityMatches,
           })),
         },
       },
@@ -254,13 +284,14 @@ export class TransfersRepository {
 
   async swap(
     seasonId: string,
-    outgoing: TransferAssignment[],
-    incoming: TransferAssignment[],
+    outgoing: TransferAssignmentWithPricingSnapshot[],
+    incoming: TransferAssignmentWithPricingSnapshot[],
     requestedByUserId: string,
     payingSquadId: string,
     cost: number,
     useCoupon: boolean,
     feeEnabled: boolean,
+    windowId: string,
   ): Promise<TransferResponseDTO> {
     const transfer = await this.record({
       seasonId,
@@ -271,6 +302,7 @@ export class TransfersRepository {
       outgoing,
       incoming,
       feeEnabled,
+      windowId,
       coinTransactions: [
         { squadId: payingSquadId, type: 'TRANSFER', amount: -cost },
       ],
@@ -420,10 +452,13 @@ export class TransfersRepository {
   // Lista todas as movimentações da season — mercado tradicional e
   // negociação direta aceita (ver Transfer.originType), já que as duas
   // viram o mesmo registro de fato a partir da unificação do ledger.
-  findBySeason(seasonId: string): Promise<TransferResponseDTO[]> {
+  findBySeason(
+    seasonId: string,
+    filter: { teamId?: string },
+  ): Promise<TransferResponseDTO[]> {
     return this.txHost.tx.transfer
       .findMany({
-        where: { seasonId },
+        where: { seasonId, ...buildTeamWhere(filter.teamId) },
         orderBy: { createdAt: 'desc' },
         include: TRANSFER_INCLUDE,
       })

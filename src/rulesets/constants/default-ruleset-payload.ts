@@ -27,4 +27,18 @@ export const DEFAULT_RULESET_PAYLOAD: RulesetPayload = {
   coupon: {
     cap: 4,
   },
+  // Valores-piloto pras 3 regras novas (ver
+  // docs/regras-temporada/v1-transferencias.md, seção 9) — ainda não
+  // validados pelo grupo como os demais números dessa constante, ajustar
+  // depois de rodar uma temporada com a feature ativa.
+  transferCooldown: {
+    windows: 4,
+  },
+  strongTeams: {
+    count: 10,
+    surcharge: 20,
+  },
+  nationalityDiscount: {
+    percentage: 25,
+  },
 };

@@ -47,6 +47,28 @@ describe('buildFirstPhase', () => {
     );
   });
 
+  it('gera a fase de liga do CHAMPIONS a partir dos potes', () => {
+    const teamIds = Array.from({ length: 24 }, (_, i) => `t${i}`);
+    const pots = [0, 1, 2, 3].map((pot) => teamIds.slice(pot * 6, pot * 6 + 6));
+
+    const phase = buildFirstPhase('CHAMPIONS', teamIds, undefined, {
+      pots,
+      ownedTeamIds: new Set(),
+    });
+
+    expect(phase).toMatchObject({ type: 'GROUP', name: 'Fase de liga' });
+    expect(phase.matches).toHaveLength(48);
+  });
+
+  it('explode sem leaguePhase pra CHAMPIONS', () => {
+    expect(() =>
+      buildFirstPhase(
+        'CHAMPIONS',
+        Array.from({ length: 24 }, (_, i) => `t${i}`),
+      ),
+    ).toThrow();
+  });
+
   it('explode sem groupStage pra GROUP_STAGE_KNOCKOUT', () => {
     expect(() =>
       buildFirstPhase('GROUP_STAGE_KNOCKOUT', ['t1', 't2', 't3', 't4']),

@@ -4,6 +4,7 @@ import { AuthenticatedUser } from '../auth/types';
 import { TRANSFER_COMPLETED_EVENT } from '../notifications/events';
 import {
   CreateTransferRequestDTO,
+  ListTransfersRequestDTO,
   QuoteTransferResponseDTO,
   TransferPlayerMovementResponseDTO,
   TransferResponseDTO,
@@ -63,7 +64,10 @@ export class TransfersFacade {
     return this.quoteTransferUseCase.execute(seasonId, actingUser, dto);
   }
 
-  findBySeason(seasonId: string): Promise<TransferPlayerMovementResponseDTO[]> {
-    return this.listTransfersUseCase.execute(seasonId);
+  findBySeason(
+    seasonId: string,
+    query: ListTransfersRequestDTO,
+  ): Promise<TransferPlayerMovementResponseDTO[]> {
+    return this.listTransfersUseCase.execute(seasonId, query);
   }
 }

@@ -24,8 +24,16 @@ export class CreateTransferUseCase {
     actingUser: AuthenticatedUser,
     dto: CreateTransferRequestDTO,
   ): Promise<TransferResponseDTO> {
-    const { squad, outgoing, incoming, cost, balance, useCoupon, feeEnabled } =
-      await this.resolveTransferUseCase.execute(seasonId, actingUser, dto);
+    const {
+      squad,
+      outgoing,
+      incoming,
+      cost,
+      balance,
+      useCoupon,
+      feeEnabled,
+      windowId,
+    } = await this.resolveTransferUseCase.execute(seasonId, actingUser, dto);
 
     if (balance < cost) {
       throw new ConflictException(
@@ -47,6 +55,7 @@ export class CreateTransferUseCase {
       cost,
       useCoupon,
       feeEnabled,
+      windowId,
     );
   }
 

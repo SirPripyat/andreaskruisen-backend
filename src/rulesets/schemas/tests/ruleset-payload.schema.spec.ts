@@ -85,4 +85,67 @@ describe('RulesetPayloadSchema', () => {
     });
     expect(result.success).toBe(false);
   });
+
+  // transferCooldown/strongTeams/nationalityDiscount não existiam em
+  // ruleset nenhum antes dessa feature — têm que ter default, senão todo
+  // ruleset salvo antes de hoje quebraria no GetActiveRulesetUseCase (ver
+  // comentário no schema).
+  it('preenche transferCooldown/strongTeams/nationalityDiscount com default quando ausentes (ruleset salvo antes da feature)', () => {
+    const result = RulesetPayloadSchema.safeParse(VALID_PAYLOAD);
+
+    expect(result.success).toBe(true);
+    if (!result.success) return;
+    expect(result.data.transferCooldown).toEqual({ windows: 0 });
+    expect(result.data.strongTeams).toEqual({ count: 0, surcharge: 0 });
+    expect(result.data.nationalityDiscount).toEqual({ percentage: 0 });
+  });
+
+  it('aceita valores explícitos pras 3 seções novas', () => {
+    const result = RulesetPayloadSchema.safeParse({
+      ...VALID_PAYLOAD,
+      transferCooldown: { windows: 1 },
+      strongTeams: { count: 10, surcharge: 20 },
+      nationalityDiscount: { percentage: 25 },
+    });
+
+    expect(result.success).toBe(true);
+  });
+
+  it('rejeita transferCooldown.windows negativo', () => {
+    const result = RulesetPayloadSchema.safeParse({
+      ...VALID_PAYLOAD,
+      transferCooldown: { windows: -1 },
+    });
+    expect(result.success).toBe(false);
+  });
+
+  it('rejeita strongTeams.count ou surcharge negativo', () => {
+    expect(
+      RulesetPayloadSchema.safeParse({
+        ...VALID_PAYLOAD,
+        strongTeams: { count: -1, surcharge: 20 },
+      }).success,
+    ).toBe(false);
+    expect(
+      RulesetPayloadSchema.safeParse({
+        ...VALID_PAYLOAD,
+        strongTeams: { count: 10, surcharge: -1 },
+      }).success,
+    ).toBe(false);
+  });
+
+  it('rejeita nationalityDiscount.percentage fora de 0-100', () => {
+    expect(
+      RulesetPayloadSchema.safeParse({
+        ...VALID_PAYLOAD,
+        nationalityDiscount: { percentage: -1 },
+      }).success,
+    ).toBe(false);
+    expect(
+      RulesetPayloadSchema.safeParse({
+        ...VALID_PAYLOAD,
+        nationalityDiscount: { percentage: 101 },
+      }).success,
+    ).toBe(false);
+  });
 });

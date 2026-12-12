@@ -48,8 +48,20 @@ export class AuditRepository {
         id: true,
         createdAt: true,
         feeEnabled: true,
-        outgoingPlayers: { select: { overall: true } },
-        incomingPlayers: { select: { overall: true } },
+        outgoingPlayers: {
+          select: {
+            overall: true,
+            isFromStrongTeam: true,
+            nationalityMatches: true,
+          },
+        },
+        incomingPlayers: {
+          select: {
+            overall: true,
+            isFromStrongTeam: true,
+            nationalityMatches: true,
+          },
+        },
         couponTransactions: { select: { id: true } },
         coinTransactions: { select: { amount: true } },
       },
@@ -58,14 +70,8 @@ export class AuditRepository {
     return transfers.map((transfer) => ({
       id: transfer.id,
       createdAt: transfer.createdAt,
-      outgoingOverallSum: transfer.outgoingPlayers.reduce(
-        (sum, player) => sum + player.overall,
-        0,
-      ),
-      incomingOverallSum: transfer.incomingPlayers.reduce(
-        (sum, player) => sum + player.overall,
-        0,
-      ),
+      outgoingPlayers: transfer.outgoingPlayers,
+      incomingPlayers: transfer.incomingPlayers,
       feeEnabled: transfer.feeEnabled,
       useCoupon: transfer.couponTransactions.length > 0,
       recordedCost:
@@ -93,8 +99,20 @@ export class AuditRepository {
         transfer: {
           select: {
             feeEnabled: true,
-            outgoingPlayers: { select: { overall: true } },
-            incomingPlayers: { select: { overall: true } },
+            outgoingPlayers: {
+              select: {
+                overall: true,
+                isFromStrongTeam: true,
+                nationalityMatches: true,
+              },
+            },
+            incomingPlayers: {
+              select: {
+                overall: true,
+                isFromStrongTeam: true,
+                nationalityMatches: true,
+              },
+            },
             coinTransactions: { select: { type: true, amount: true } },
           },
         },
@@ -119,27 +137,11 @@ export class AuditRepository {
           0,
         ),
         resolvedAt: negotiation.resolvedAt,
-        // Null quando não há Transfer OU quando esse lado não tem nenhum
-        // jogador (compra/venda pura) — o `=== null` em
-        // AuditDirectNegotiationsUseCase depende de distinguir "sem
-        // jogador" de "soma 0 com jogador(es) de overall 0", então não dá
-        // pra só somar: array vazio tem que virar null, não 0.
-        outgoingOverallSum:
-          negotiation.transfer &&
-          negotiation.transfer.outgoingPlayers.length > 0
-            ? negotiation.transfer.outgoingPlayers.reduce(
-                (sum, player) => sum + player.overall,
-                0,
-              )
-            : null,
-        incomingOverallSum:
-          negotiation.transfer &&
-          negotiation.transfer.incomingPlayers.length > 0
-            ? negotiation.transfer.incomingPlayers.reduce(
-                (sum, player) => sum + player.overall,
-                0,
-              )
-            : null,
+        // Vazio quando não há Transfer OU quando esse lado não tem nenhum
+        // jogador (compra/venda pura) — AuditDirectNegotiationsUseCase usa
+        // isso pra saber que não houve troca e, portanto, não há taxa.
+        outgoingPlayers: negotiation.transfer?.outgoingPlayers ?? [],
+        incomingPlayers: negotiation.transfer?.incomingPlayers ?? [],
         feeEnabled: negotiation.transfer?.feeEnabled ?? null,
         recordedFee: -feeTransactions.reduce(
           (total, transaction) => total + transaction.amount,

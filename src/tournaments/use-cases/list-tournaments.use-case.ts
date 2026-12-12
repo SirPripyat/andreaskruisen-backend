@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { TournamentsRepository } from '../tournaments.repository';
 import { MatchupTeam, TournamentListItem } from '../types';
-import { readQualifiersPerGroup } from '../utils';
+import { readQualifiersPerGroup, toPhaseOverview } from '../utils';
 import { GetChampionTeamIdUseCase } from './get-champion-team-id.use-case';
 
 @Injectable()
@@ -14,10 +14,12 @@ export class ListTournamentsUseCase {
   async execute(seasonId: string): Promise<TournamentListItem[]> {
     const tournaments = await this.tournamentsRepository.findBySeason(seasonId);
 
-    const [currentPhases, championTeamIds] = await Promise.all([
+    const [phaseOverviews, championTeamIds] = await Promise.all([
       Promise.all(
         tournaments.map((tournament) =>
-          this.tournamentsRepository.findLatestPhase(tournament.id),
+          this.tournamentsRepository
+            .findPhasesWithByes(tournament.id)
+            .then(toPhaseOverview),
         ),
       ),
       Promise.all(
@@ -42,7 +44,7 @@ export class ListTournamentsUseCase {
         maxTeams: tournament.maxTeams,
         createdAt: tournament.createdAt,
         finishedAt: tournament.finishedAt,
-        currentPhase: currentPhases[index],
+        ...phaseOverviews[index],
         qualifiersPerGroup: readQualifiersPerGroup(tournament),
         champion: championTeamId
           ? (champions.get(championTeamId) ?? null)
