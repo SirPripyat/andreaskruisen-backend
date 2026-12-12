@@ -42,6 +42,12 @@ export class SeasonsRepository {
     });
   }
 
+  selectForAllUsers(seasonId: string): Promise<Prisma.BatchPayload> {
+    return this.txHost.tx.user.updateMany({
+      data: { selectedSeasonId: seasonId },
+    });
+  }
+
   update(id: string, data: { name?: string }): Promise<Season> {
     return this.txHost.tx.season.update({ where: { id }, data });
   }
@@ -71,6 +77,18 @@ export class SeasonsRepository {
     });
     await this.txHost.tx.directNegotiationClause.deleteMany({
       where: { negotiation: { seasonId: id } },
+    });
+    await this.txHost.tx.directNegotiationOutgoingPlayer.deleteMany({
+      where: { negotiation: { seasonId: id } },
+    });
+    await this.txHost.tx.directNegotiationIncomingPlayer.deleteMany({
+      where: { negotiation: { seasonId: id } },
+    });
+    await this.txHost.tx.transferOutgoingPlayer.deleteMany({
+      where: { transfer: { seasonId: id } },
+    });
+    await this.txHost.tx.transferIncomingPlayer.deleteMany({
+      where: { transfer: { seasonId: id } },
     });
     await this.txHost.tx.transfer.deleteMany({ where: { seasonId: id } });
     await this.txHost.tx.directNegotiation.deleteMany({

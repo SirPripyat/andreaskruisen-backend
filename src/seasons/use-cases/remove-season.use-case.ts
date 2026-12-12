@@ -1,6 +1,7 @@
 import { BadRequestException, Injectable } from '@nestjs/common';
 import { Transactional } from '@nestjs-cls/transactional';
-import { Prisma } from '../../../generated/prisma/client';
+import { TransactionalAdapterPrisma } from '@nestjs-cls/transactional-adapter-prisma';
+import { Prisma, PrismaClient } from '../../../generated/prisma/client';
 import { SeasonsRepository } from '../seasons.repository';
 import { FindSeasonOrThrowUseCase } from './find-season-or-throw.use-case';
 
@@ -13,7 +14,11 @@ export class RemoveSeasonUseCase {
     private readonly findSeasonOrThrowUseCase: FindSeasonOrThrowUseCase,
   ) {}
 
-  @Transactional()
+  // Timeout maior que o padrão (5s): apagar os PlayerTeamAssignment de todo
+  // o elenco da temporada é tão pesado quanto criá-los (ver StartSeasonUseCase).
+  @Transactional<TransactionalAdapterPrisma<PrismaClient>>({
+    timeout: 30_000,
+  })
   async execute(id: string): Promise<void> {
     await this.findSeasonOrThrowUseCase.execute(id);
     await this.seasonsRepository.delete(id).catch((error) => {

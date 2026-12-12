@@ -28,6 +28,7 @@ const buildUseCase = () => {
   const seasonsRepository = {
     create: jest.fn().mockResolvedValue({ id: 'season-1' } as Season),
     setActive: jest.fn().mockResolvedValue({ id: 'season-1' } as Season),
+    selectForAllUsers: jest.fn().mockResolvedValue({ count: 3 }),
     seedPlayerAssignmentsFromRealTeams: jest.fn().mockResolvedValue(0),
     createSquads: jest.fn().mockResolvedValue(undefined),
   } as unknown as SeasonsRepository;
@@ -75,5 +76,15 @@ describe('StartSeasonUseCase', () => {
     await useCase.execute(dto);
 
     expect(startSeasonEconomyUseCase.execute).toHaveBeenCalledWith('season-1');
+  });
+
+  it('seleciona a nova temporada para todos os usuários', async () => {
+    const { useCase, seasonsRepository } = buildUseCase();
+
+    await useCase.execute(dto);
+
+    expect(seasonsRepository.selectForAllUsers).toHaveBeenCalledWith(
+      'season-1',
+    );
   });
 });
