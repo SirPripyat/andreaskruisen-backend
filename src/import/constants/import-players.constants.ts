@@ -5,4 +5,7 @@ export const NATIONAL_TEAMS_LEAGUE = 'International';
 // do mod com a da EA.
 export const BRASILEIRAO_LEAGUE = 'Brasileirão Betano Série A';
 
-export const IMPORT_BATCH_SIZE = 25;
+// Jogadores gravados em paralelo. Baixo de propósito: a VM de prod tem 1 GB
+// para Postgres + backend + Caddy, e com 25 o import a sobrecarregava a ponto
+// do DNS interno do Docker falhar (EAI_AGAIN) e a API inteira dar 502.
+export const IMPORT_BATCH_SIZE = 5;
