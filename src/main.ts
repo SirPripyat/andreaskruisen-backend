@@ -22,6 +22,11 @@ const bootstrap = async () => {
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new LoggingInterceptor());
 
+  // O Node derruba qualquer request que passe de 5 min (padrão de
+  // requestTimeout), e o Caddy devolve 502. O import de jogadores processa a
+  // base inteira numa única request e passa disso em prod.
+  app.getHttpServer().requestTimeout = 30 * 60 * 1000;
+
   await app.listen(configService.get<number>('PORT') ?? 3000);
 };
 
