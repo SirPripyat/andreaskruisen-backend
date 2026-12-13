@@ -13,9 +13,11 @@ import {
 import {
   GoalLeaderRow,
   GroupPhaseMatch,
+  HallOfFameEdition,
   MatchWithTeams,
   PhaseSummary,
   PhaseWithByes,
+  PhaseWithMatches,
   PlayerSummary,
   SquadPlayerRating,
   TeamOwner,
@@ -224,6 +226,27 @@ export class TournamentsRepository {
       orderBy: { order: 'asc' },
       select: { id: true, type: true, order: true, name: true },
     });
+  }
+
+  async findPhasesWithMatches(
+    tournamentId: string,
+  ): Promise<PhaseWithMatches[]> {
+    const phases = await this.txHost.tx.phase.findMany({
+      where: { tournamentId },
+      orderBy: { order: 'asc' },
+      select: {
+        id: true,
+        type: true,
+        order: true,
+        name: true,
+        matches: { select: MATCH_SELECT_FOR_LIST },
+      },
+    });
+
+    return phases.map(({ matches, ...phase }) => ({
+      ...phase,
+      matches: matches.map(toMatchWithTeams),
+    }));
   }
 
   async findPhasesWithByes(tournamentId: string): Promise<PhaseWithByes[]> {
@@ -446,10 +469,7 @@ export class TournamentsRepository {
   // Player.teamId — por isso o groupBy é por scorerId+teamId: um jogador
   // trocado de time no meio do torneio tem os gols de cada time separados,
   // e aggregateGoalLeaderRows soma o total e escolhe o time com mais gols.
-  async findTopScorers(
-    tournamentId: string,
-    limit: number,
-  ): Promise<GoalLeaderRow[]> {
+  async findTopScorers(tournamentId: string): Promise<GoalLeaderRow[]> {
     const result = await this.txHost.tx.goal.groupBy({
       by: ['scorerId', 'teamId'],
       where: { match: { phase: { tournamentId } } },
@@ -463,14 +483,10 @@ export class TournamentsRepository {
         teamId: row.teamId,
         count: row._count.scorerId,
       })),
-      limit,
     );
   }
 
-  async findTopAssists(
-    tournamentId: string,
-    limit: number,
-  ): Promise<GoalLeaderRow[]> {
+  async findTopAssists(tournamentId: string): Promise<GoalLeaderRow[]> {
     const result = await this.txHost.tx.goal.groupBy({
       by: ['assistId', 'teamId'],
       where: {
@@ -487,7 +503,6 @@ export class TournamentsRepository {
         teamId: row.teamId,
         count: row._count.assistId,
       })),
-      limit,
     );
   }
 
@@ -500,7 +515,6 @@ export class TournamentsRepository {
   async findTopScorersByFormat(
     seasonId: string,
     format: TournamentFormat,
-    limit: number,
     excludeTournamentId?: string,
   ): Promise<GoalLeaderRow[]> {
     const result = await this.txHost.tx.goal.groupBy({
@@ -529,14 +543,12 @@ export class TournamentsRepository {
         teamId: row.teamId,
         count: row._count.scorerId,
       })),
-      limit,
     );
   }
 
   async findTopAssistsByFormat(
     seasonId: string,
     format: TournamentFormat,
-    limit: number,
     excludeTournamentId?: string,
   ): Promise<GoalLeaderRow[]> {
     const result = await this.txHost.tx.goal.groupBy({
@@ -566,7 +578,6 @@ export class TournamentsRepository {
         teamId: row.teamId,
         count: row._count.assistId,
       })),
-      limit,
     );
   }
 
@@ -596,12 +607,22 @@ export class TournamentsRepository {
   findPlayedMatchTeamsByFormat(
     seasonId: string,
     format: TournamentFormat,
+    excludeTournamentId?: string,
   ): Promise<{ homeTeamId: string; awayTeamId: string }[]> {
     return this.txHost.tx.match.findMany({
       where: {
         playedAt: { not: null },
         awayTeamId: { not: null },
-        phase: { tournament: { seasonId, format, finishedAt: { not: null } } },
+        phase: {
+          tournament: {
+            seasonId,
+            format,
+            finishedAt: { not: null },
+            ...(excludeTournamentId
+              ? { id: { not: excludeTournamentId } }
+              : {}),
+          },
+        },
       },
       select: { homeTeamId: true, awayTeamId: true },
     }) as Promise<{ homeTeamId: string; awayTeamId: string }[]>;
@@ -620,6 +641,50 @@ export class TournamentsRepository {
     });
 
     return tournaments.map((tournament) => tournament.id);
+  }
+
+  async findHallOfFameEditions(
+    seasonId: string,
+    format: TournamentFormat,
+  ): Promise<HallOfFameEdition[]> {
+    const tournaments = await this.txHost.tx.tournament.findMany({
+      where: { seasonId, format, finishedAt: { not: null } },
+      orderBy: { finishedAt: 'asc' },
+      select: {
+        id: true,
+        name: true,
+        finishedAt: true,
+        phases: {
+          orderBy: { order: 'asc' },
+          select: {
+            id: true,
+            type: true,
+            order: true,
+            name: true,
+            matches: {
+              orderBy: [{ bracketSlot: 'asc' }, { createdAt: 'asc' }],
+              select: {
+                ...MATCH_SELECT_FOR_LIST,
+                goals: {
+                  select: { teamId: true, scorerId: true, assistId: true },
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    return tournaments.map(({ phases, finishedAt, ...tournament }) => ({
+      tournament: { ...tournament, finishedAt: finishedAt as Date },
+      phases: phases.map(({ matches, ...phase }) => ({
+        ...phase,
+        matches: matches.map((match) => ({
+          ...toMatchWithTeams(match),
+          goals: match.goals,
+        })),
+      })),
+    }));
   }
 
   async findOwnersByTeamIds(

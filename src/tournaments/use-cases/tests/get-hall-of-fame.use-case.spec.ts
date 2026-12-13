@@ -72,10 +72,10 @@ const buildUseCase = () => {
     findLatestFinishedTournamentIdByFormat: jest
       .fn()
       .mockResolvedValue(latestTournamentId),
-    findTopScorersByFormat: jest.fn((_seasonId, _format, _limit, exclude) =>
+    findTopScorersByFormat: jest.fn((_seasonId, _format, exclude) =>
       Promise.resolve(exclude ? previousTopScorerRows : [scorerRow]),
     ),
-    findTopAssistsByFormat: jest.fn((_seasonId, _format, _limit, exclude) =>
+    findTopAssistsByFormat: jest.fn((_seasonId, _format, exclude) =>
       Promise.resolve(exclude ? previousTopAssistRows : [assistRow]),
     ),
     findPlayedMatchTeamsByFormat: jest.fn().mockResolvedValue(playedMatchTeams),
@@ -113,7 +113,7 @@ const buildUseCase = () => {
 };
 
 describe('GetHallOfFameUseCase', () => {
-  it('busca top 20 artilheiros/assistentes do formato dentro da temporada', async () => {
+  it('busca artilheiros/assistentes do formato dentro da temporada', async () => {
     const { useCase, tournamentsRepository } = buildUseCase();
 
     await useCase.execute('season-1', 'LEAGUE');
@@ -121,12 +121,10 @@ describe('GetHallOfFameUseCase', () => {
     expect(tournamentsRepository.findTopScorersByFormat).toHaveBeenCalledWith(
       'season-1',
       'LEAGUE',
-      20,
     );
     expect(tournamentsRepository.findTopAssistsByFormat).toHaveBeenCalledWith(
       'season-1',
       'LEAGUE',
-      20,
     );
     expect(
       tournamentsRepository.findPlayedMatchTeamsByFormat,
@@ -147,15 +145,16 @@ describe('GetHallOfFameUseCase', () => {
     expect(tournamentsRepository.findTopScorersByFormat).toHaveBeenCalledWith(
       'season-1',
       'LEAGUE',
-      Number.MAX_SAFE_INTEGER,
       latestTournamentId,
     );
     expect(tournamentsRepository.findTopAssistsByFormat).toHaveBeenCalledWith(
       'season-1',
       'LEAGUE',
-      Number.MAX_SAFE_INTEGER,
       latestTournamentId,
     );
+    expect(
+      tournamentsRepository.findPlayedMatchTeamsByFormat,
+    ).toHaveBeenCalledWith('season-1', 'LEAGUE', latestTournamentId);
   });
 
   it('acrescenta jogos disputados, média, títulos e variação de posição', async () => {

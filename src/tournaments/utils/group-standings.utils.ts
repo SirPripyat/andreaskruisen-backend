@@ -104,16 +104,14 @@ export const computeGroupStandings = (
     };
   });
 
-  standings.sort((a, b) => {
-    if (b.points !== a.points) return b.points - a.points;
-    if (b.goalDifference !== a.goalDifference) {
-      return b.goalDifference - a.goalDifference;
-    }
-    if (b.goalsFor !== a.goalsFor) return b.goalsFor - a.goalsFor;
-    return a.teamName.localeCompare(b.teamName);
-  });
+  standings.sort(compareOverall);
 
-  return standings.map((standing, index) => ({
+  const drawSeed = buildDrawSeed(matches);
+  const ranked = groupTiedBlocks(standings).flatMap((block) =>
+    block.length === 1 ? block : breakTie(block, matches, drawSeed),
+  );
+
+  return ranked.map((standing, index) => ({
     ...standing,
     position: index + 1,
   }));
@@ -153,4 +151,103 @@ const applyResult = (
     home.results.push('D');
     away.results.push('D');
   }
+};
+
+type TieBreakStats = {
+  points: number;
+  goalDifference: number;
+  goalsFor: number;
+};
+
+const compareOverall = (a: TieBreakStats, b: TieBreakStats): number => {
+  if (b.points !== a.points) return b.points - a.points;
+  if (b.goalDifference !== a.goalDifference)
+    return b.goalDifference - a.goalDifference;
+  return b.goalsFor - a.goalsFor;
+};
+
+const groupTiedBlocks = <T extends TieBreakStats>(sorted: T[]): T[][] => {
+  const blocks: T[][] = [];
+  for (const standing of sorted) {
+    const lastBlock = blocks.at(-1);
+    if (lastBlock && compareOverall(lastBlock[0], standing) === 0)
+      lastBlock.push(standing);
+    else blocks.push([standing]);
+  }
+  return blocks;
+};
+
+const computeHeadToHeadStats = (
+  teamIds: Set<string>,
+  matches: GroupStandingMatch[],
+): Map<string, TieBreakStats> => {
+  const stats = new Map<string, TieBreakStats>(
+    [...teamIds].map((id) => [
+      id,
+      { points: 0, goalDifference: 0, goalsFor: 0 },
+    ]),
+  );
+
+  for (const match of matches) {
+    if (!match.result) continue;
+    const home = stats.get(match.homeTeamId);
+    const away = stats.get(match.awayTeamId);
+    if (!home || !away) continue;
+
+    const { homeGoals, awayGoals } = match.result;
+    home.goalsFor += homeGoals;
+    away.goalsFor += awayGoals;
+    home.goalDifference += homeGoals - awayGoals;
+    away.goalDifference += awayGoals - homeGoals;
+
+    if (homeGoals > awayGoals) home.points += POINTS_PER_WIN;
+    else if (homeGoals < awayGoals) away.points += POINTS_PER_WIN;
+    else {
+      home.points += POINTS_PER_DRAW;
+      away.points += POINTS_PER_DRAW;
+    }
+  }
+
+  return stats;
+};
+
+const breakTie = <T extends { teamId: string }>(
+  block: T[],
+  matches: GroupStandingMatch[],
+  drawSeed: string,
+): T[] => {
+  const headToHead = computeHeadToHeadStats(
+    new Set(block.map((standing) => standing.teamId)),
+    matches,
+  );
+  const statsOf = (standing: T) =>
+    headToHead.get(standing.teamId) as TieBreakStats;
+
+  return [...block].sort(
+    (a, b) =>
+      compareOverall(statsOf(a), statsOf(b)) ||
+      drawValue(drawSeed, a.teamId) - drawValue(drawSeed, b.teamId) ||
+      a.teamId.localeCompare(b.teamId),
+  );
+};
+
+// Sorteio determinístico: a tabela é recalculada a cada leitura (telas,
+// prêmios, auditoria), então o resultado precisa ser o mesmo em todas elas.
+const buildDrawSeed = (matches: GroupStandingMatch[]): string =>
+  matches
+    .filter((match) => match.result)
+    .map(
+      (match) =>
+        `${match.homeTeamId}:${match.awayTeamId}:${match.result?.homeGoals}-${match.result?.awayGoals}`,
+    )
+    .sort()
+    .join('|');
+
+const drawValue = (seed: string, teamId: string): number => {
+  let hash = 0x811c9dc5;
+  for (const char of `${seed}#${teamId}`) {
+    hash ^= char.charCodeAt(0);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
 };

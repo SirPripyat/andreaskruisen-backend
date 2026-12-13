@@ -100,9 +100,10 @@ export const toPlayerSummary = (player: {
 // Linhas vêm de um groupBy(['scorerId'|'assistId', 'teamId']) já ordenado
 // por contagem desc: a primeira linha de cada jogador é o seu time com mais
 // gols/assistências no torneio, por isso vira o time exibido no ranking.
+// Não ordena nem corta: isso fica com rankGoalLeaderRows, que aplica os
+// critérios de desempate.
 export const aggregateGoalLeaderRows = (
   rows: GoalLeaderRow[],
-  limit: number,
 ): GoalLeaderRow[] => {
   const byPlayer = new Map<string, GoalLeaderRow>();
 
@@ -115,7 +116,5 @@ export const aggregateGoalLeaderRows = (
     }
   }
 
-  return [...byPlayer.values()]
-    .sort((a, b) => b.count - a.count)
-    .slice(0, limit);
+  return [...byPlayer.values()];
 };

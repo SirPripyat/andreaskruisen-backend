@@ -26,8 +26,13 @@ import {
   CreateTournamentSchema,
   DrawPreviewRequestDTO,
   DrawPreviewSchema,
+  GetHallOfFameCampaignsResponseDTO,
+  GetHallOfFameChampionsResponseDTO,
+  GetHallOfFamePlayersResponseDTO,
+  GetHallOfFameRecordsResponseDTO,
   GetHallOfFameRequestDTO,
   GetHallOfFameSchema,
+  GetHallOfFameTitlesResponseDTO,
   GetSituationRequestDTO,
   GetSituationSchema,
   GetTournamentFixturesRequestDTO,
@@ -87,6 +92,56 @@ export class TournamentsController {
     query: GetHallOfFameRequestDTO,
   ) {
     return this.facade.getHallOfFame(request.seasonId, query);
+  }
+
+  @Get('hall-of-fame/champions')
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  getHallOfFameChampions(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(GetHallOfFameSchema))
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameChampionsResponseDTO> {
+    return this.facade.getHallOfFameChampions(request.seasonId, query);
+  }
+
+  @Get('hall-of-fame/titles')
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  getHallOfFameTitles(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(GetHallOfFameSchema))
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameTitlesResponseDTO> {
+    return this.facade.getHallOfFameTitles(request.seasonId, query);
+  }
+
+  @Get('hall-of-fame/players')
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  getHallOfFamePlayers(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(GetHallOfFameSchema))
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFamePlayersResponseDTO> {
+    return this.facade.getHallOfFamePlayers(request.seasonId, query);
+  }
+
+  @Get('hall-of-fame/records')
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  getHallOfFameRecords(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(GetHallOfFameSchema))
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameRecordsResponseDTO> {
+    return this.facade.getHallOfFameRecords(request.seasonId, query);
+  }
+
+  @Get('hall-of-fame/campaigns')
+  @UseGuards(SessionAuthGuard, SeasonContextGuard)
+  getHallOfFameCampaigns(
+    @Req() request: RequiredSeasonScopedRequest,
+    @Query(new ZodValidationPipe(GetHallOfFameSchema))
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameCampaignsResponseDTO> {
+    return this.facade.getHallOfFameCampaigns(request.seasonId, query);
   }
 
   @Get(':id')

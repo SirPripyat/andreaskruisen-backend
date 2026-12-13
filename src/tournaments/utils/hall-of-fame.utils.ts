@@ -33,9 +33,8 @@ export const countTitlesPerTeam = (
   return titlesPerTeam;
 };
 
-// Posição (1-based) de cada jogador numa lista de líderes já ordenada por
-// contagem desc (ver TournamentsRepository.findTopScorersByFormat/
-// findTopAssistsByFormat) — usado pra comparar com o ranking atual e saber
+// Posição (1-based) de cada jogador numa lista de líderes já ordenada com
+// desempate (ver rankGoalLeaderRows) — usado pra comparar com o ranking atual e saber
 // quem subiu ou desceu (ver toHallOfFameLeaders).
 export const buildPositionByPlayerId = (
   rows: GoalLeaderRow[],

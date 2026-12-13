@@ -6,6 +6,8 @@ import {
   buildPositionByPlayerId,
   countMatchesPerTeam,
   countTitlesPerTeam,
+  GoalLeaderTiebreak,
+  rankGoalLeaderRows,
   toHallOfFameLeaders,
 } from '../utils';
 import { GetChampionTeamIdUseCase } from './get-champion-team-id.use-case';
@@ -16,10 +18,16 @@ import { ResolveGoalLeadersUseCase } from './resolve-goal-leaders.use-case';
 // por isso mostra mais nomes.
 const HALL_OF_FAME_LIMIT = 20;
 
-// Sem limite real: usado só pro ranking "anterior" (ver positionChange),
-// que precisa da lista inteira pra achar a posição de qualquer jogador do
-// ranking atual, mesmo quem só entrou no top 20 agora.
-const UNBOUNDED_LIMIT = Number.MAX_SAFE_INTEGER;
+// Desempate do hall da fama: como não há uma posição única num conjunto de
+// torneios, mais títulos do time no formato e, depois, menos jogos do time.
+const buildHallOfFameTiebreak = (
+  matchesPerTeam: Map<string, number>,
+  titlesPerTeam: Map<string, number>,
+): GoalLeaderTiebreak => ({
+  matchesByTeam: matchesPerTeam,
+  compareTeams: (teamIdA, teamIdB) =>
+    (titlesPerTeam.get(teamIdB) ?? 0) - (titlesPerTeam.get(teamIdA) ?? 0),
+});
 
 // Artilheiros e assistentes da temporada, somados entre todos os torneios
 // já encerrados daquele formato — ver findTopScorersByFormat/
@@ -47,23 +55,16 @@ export class GetHallOfFameUseCase {
       );
 
     const [
-      topScorerRows,
-      topAssistRows,
+      scorerRows,
+      assistRows,
       playedMatchTeams,
       tournamentIds,
-      previousTopScorerRows,
-      previousTopAssistRows,
+      previousScorerRows,
+      previousAssistRows,
+      previousPlayedMatchTeams,
     ] = await Promise.all([
-      this.tournamentsRepository.findTopScorersByFormat(
-        seasonId,
-        format,
-        HALL_OF_FAME_LIMIT,
-      ),
-      this.tournamentsRepository.findTopAssistsByFormat(
-        seasonId,
-        format,
-        HALL_OF_FAME_LIMIT,
-      ),
+      this.tournamentsRepository.findTopScorersByFormat(seasonId, format),
+      this.tournamentsRepository.findTopAssistsByFormat(seasonId, format),
       this.tournamentsRepository.findPlayedMatchTeamsByFormat(seasonId, format),
       this.tournamentsRepository.findFinishedTournamentIdsByFormat(
         seasonId,
@@ -73,7 +74,6 @@ export class GetHallOfFameUseCase {
         ? this.tournamentsRepository.findTopScorersByFormat(
             seasonId,
             format,
-            UNBOUNDED_LIMIT,
             latestFinishedTournamentId,
           )
         : Promise.resolve([]),
@@ -81,29 +81,53 @@ export class GetHallOfFameUseCase {
         ? this.tournamentsRepository.findTopAssistsByFormat(
             seasonId,
             format,
-            UNBOUNDED_LIMIT,
+            latestFinishedTournamentId,
+          )
+        : Promise.resolve([]),
+      latestFinishedTournamentId
+        ? this.tournamentsRepository.findPlayedMatchTeamsByFormat(
+            seasonId,
+            format,
             latestFinishedTournamentId,
           )
         : Promise.resolve([]),
     ]);
 
-    const [topScorers, topAssists, championTeamIds] = await Promise.all([
-      this.resolveGoalLeadersUseCase.execute(topScorerRows),
-      this.resolveGoalLeadersUseCase.execute(topAssistRows),
-      Promise.all(
-        tournamentIds.map((tournamentId) =>
-          this.getChampionTeamIdUseCase.execute(tournamentId),
-        ),
+    const championTeamIds = await Promise.all(
+      tournamentIds.map((tournamentId) =>
+        this.getChampionTeamIdUseCase.execute(tournamentId),
       ),
-    ]);
+    );
 
     const matchesPerTeam = countMatchesPerTeam(playedMatchTeams);
     const titlesPerTeam = countTitlesPerTeam(championTeamIds);
+    const tiebreak = buildHallOfFameTiebreak(matchesPerTeam, titlesPerTeam);
+
+    // O ranking "anterior" desempata com os jogos e títulos de antes do
+    // último torneio, senão o sobe/desce mudaria só por causa do desempate.
+    const previousTiebreak = buildHallOfFameTiebreak(
+      countMatchesPerTeam(previousPlayedMatchTeams),
+      countTitlesPerTeam(
+        championTeamIds.filter(
+          (_, index) => tournamentIds[index] !== latestFinishedTournamentId,
+        ),
+      ),
+    );
+
+    const [topScorers, topAssists] = await Promise.all([
+      this.resolveGoalLeadersUseCase.execute(
+        rankGoalLeaderRows(scorerRows, tiebreak, HALL_OF_FAME_LIMIT),
+      ),
+      this.resolveGoalLeadersUseCase.execute(
+        rankGoalLeaderRows(assistRows, tiebreak, HALL_OF_FAME_LIMIT),
+      ),
+    ]);
+
     const previousScorerPositions = buildPositionByPlayerId(
-      previousTopScorerRows,
+      rankGoalLeaderRows(previousScorerRows, previousTiebreak),
     );
     const previousAssistPositions = buildPositionByPlayerId(
-      previousTopAssistRows,
+      rankGoalLeaderRows(previousAssistRows, previousTiebreak),
     );
 
     return {

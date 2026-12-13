@@ -1,7 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { TournamentsRepository } from '../tournaments.repository';
 import { GoalLeader } from '../types';
+import { rankGoalLeaderRows } from '../utils';
 import { FindTournamentOrThrowUseCase } from './find-tournament-or-throw.use-case';
+import { GetTournamentLeaderTiebreakUseCase } from './get-tournament-leader-tiebreak.use-case';
 import { ResolveGoalLeadersUseCase } from './resolve-goal-leaders.use-case';
 
 const TOP_STATS_LIMIT = 10;
@@ -11,17 +13,20 @@ export class GetTopAssistsUseCase {
   constructor(
     private readonly tournamentsRepository: TournamentsRepository,
     private readonly findTournamentOrThrowUseCase: FindTournamentOrThrowUseCase,
+    private readonly getTournamentLeaderTiebreakUseCase: GetTournamentLeaderTiebreakUseCase,
     private readonly resolveGoalLeadersUseCase: ResolveGoalLeadersUseCase,
   ) {}
 
   async execute(tournamentId: string): Promise<GoalLeader[]> {
     await this.findTournamentOrThrowUseCase.execute(tournamentId);
 
-    const topAssists = await this.tournamentsRepository.findTopAssists(
-      tournamentId,
-      TOP_STATS_LIMIT,
-    );
+    const [topAssists, tiebreak] = await Promise.all([
+      this.tournamentsRepository.findTopAssists(tournamentId),
+      this.getTournamentLeaderTiebreakUseCase.execute(tournamentId),
+    ]);
 
-    return this.resolveGoalLeadersUseCase.execute(topAssists);
+    return this.resolveGoalLeadersUseCase.execute(
+      rankGoalLeaderRows(topAssists, tiebreak, TOP_STATS_LIMIT),
+    );
   }
 }

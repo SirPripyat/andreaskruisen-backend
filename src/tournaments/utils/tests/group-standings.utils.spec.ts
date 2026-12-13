@@ -15,20 +15,12 @@ const teams = [
 ];
 
 describe('computeGroupStandings', () => {
-  it('sem resultados, zera tudo e ordena por nome (desempate final)', () => {
-    const standings = computeGroupStandings(
-      [teams[3], teams[0]], // Dortmund, Ajax (fora de ordem alfabética)
-      [],
-    );
+  it('sem resultados, zera tudo e decide a ordem por sorteio', () => {
+    const standings = computeGroupStandings([teams[3], teams[0]], []);
 
-    expect(standings).toEqual([
-      expect.objectContaining({ teamName: 'Ajax', position: 1, played: 0 }),
-      expect.objectContaining({
-        teamName: 'Dortmund',
-        position: 2,
-        played: 0,
-      }),
-    ]);
+    expect(standings.map((s) => s.position)).toEqual([1, 2]);
+    expect(standings.map((s) => s.teamId).sort()).toEqual(['t1', 't4']);
+    expect(standings[0]).toMatchObject({ played: 0 });
     expect(standings[0].last5).toEqual([]);
     expect(standings[0].winPercentage).toBe(0);
   });
@@ -134,5 +126,48 @@ describe('computeGroupStandings', () => {
       teamId: 't1',
       last5: ['D', 'L', 'W'],
     });
+  });
+
+  it('desempata por confronto direto quando pontos, saldo e gols empatam', () => {
+    // t1 e t2: 3 pts, saldo 0, 1 gol; t2 venceu o confronto direto.
+    const matches: GroupStandingMatch[] = [
+      {
+        homeTeamId: 't2',
+        awayTeamId: 't1',
+        result: { homeGoals: 1, awayGoals: 0 },
+      },
+      {
+        homeTeamId: 't1',
+        awayTeamId: 't3',
+        result: { homeGoals: 1, awayGoals: 0 },
+      },
+      {
+        homeTeamId: 't4',
+        awayTeamId: 't2',
+        result: { homeGoals: 1, awayGoals: 0 },
+      },
+    ];
+
+    const standings = computeGroupStandings(teams, matches);
+    const order = standings.map((s) => s.teamId);
+
+    expect(order.indexOf('t2')).toBeLessThan(order.indexOf('t1'));
+  });
+
+  it('usa sorteio estável quando o confronto direto também empata', () => {
+    const matches: GroupStandingMatch[] = [
+      {
+        homeTeamId: 't1',
+        awayTeamId: 't2',
+        result: { homeGoals: 1, awayGoals: 1 },
+      },
+    ];
+
+    const first = computeGroupStandings(teams, matches).map((s) => s.teamId);
+    const second = computeGroupStandings([...teams].reverse(), matches).map(
+      (s) => s.teamId,
+    );
+
+    expect(first).toEqual(second);
   });
 });

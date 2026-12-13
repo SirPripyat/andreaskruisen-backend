@@ -6,7 +6,8 @@ import {
   PhaseSummary,
   TournamentStats,
 } from '../types';
-import { computeRoundProgress } from '../utils';
+import { computeRoundProgress, rankGoalLeaderRows } from '../utils';
+import { GetTournamentLeaderTiebreakUseCase } from './get-tournament-leader-tiebreak.use-case';
 import { ResolveGoalLeadersUseCase } from './resolve-goal-leaders.use-case';
 
 // Estatísticas da fase atual (partidas, rodada, artilheiro/garçom e o próximo
@@ -17,6 +18,7 @@ export class GetTournamentStatsUseCase {
   constructor(
     private readonly tournamentsRepository: TournamentsRepository,
     private readonly resolveGoalLeadersUseCase: ResolveGoalLeadersUseCase,
+    private readonly getTournamentLeaderTiebreakUseCase: GetTournamentLeaderTiebreakUseCase,
   ) {}
 
   async execute(
@@ -45,14 +47,13 @@ export class GetTournamentStatsUseCase {
           (match.awayTeam && ownerByTeamId.has(match.awayTeam.id))),
     );
 
-    const [topScorer] = await this.tournamentsRepository.findTopScorers(
-      tournament.id,
-      1,
-    );
-    const [topAssist] = await this.tournamentsRepository.findTopAssists(
-      tournament.id,
-      1,
-    );
+    const [scorerRows, assistRows, tiebreak] = await Promise.all([
+      this.tournamentsRepository.findTopScorers(tournament.id),
+      this.tournamentsRepository.findTopAssists(tournament.id),
+      this.getTournamentLeaderTiebreakUseCase.execute(tournament.id),
+    ]);
+    const [topScorer] = rankGoalLeaderRows(scorerRows, tiebreak, 1);
+    const [topAssist] = rankGoalLeaderRows(assistRows, tiebreak, 1);
 
     const [topScorerLeader, topAssistLeader] = await Promise.all([
       this.resolveGoalLeader(topScorer),

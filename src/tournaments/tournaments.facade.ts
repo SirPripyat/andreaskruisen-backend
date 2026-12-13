@@ -11,8 +11,13 @@ import {
   DrawPreviewRequestDTO,
   DrawPreviewResponseDTO,
   FinishTournamentResponseDTO,
+  GetHallOfFameCampaignsResponseDTO,
+  GetHallOfFameChampionsResponseDTO,
+  GetHallOfFamePlayersResponseDTO,
+  GetHallOfFameRecordsResponseDTO,
   GetHallOfFameRequestDTO,
   GetHallOfFameResponseDTO,
+  GetHallOfFameTitlesResponseDTO,
   GetSituationRequestDTO,
   GetTopAssistsResponseDTO,
   GetTopScorersResponseDTO,
@@ -32,6 +37,11 @@ import {
   CreateTournamentUseCase,
   DrawPreviewUseCase,
   FinishTournamentUseCase,
+  GetHallOfFameCampaignsUseCase,
+  GetHallOfFameChampionsUseCase,
+  GetHallOfFamePlayersUseCase,
+  GetHallOfFameRecordsUseCase,
+  GetHallOfFameTitlesUseCase,
   GetHallOfFameUseCase,
   GetTopAssistsUseCase,
   GetTopScorersUseCase,
@@ -59,6 +69,11 @@ export class TournamentsFacade {
     private readonly getTopScorersUseCase: GetTopScorersUseCase,
     private readonly getTopAssistsUseCase: GetTopAssistsUseCase,
     private readonly getHallOfFameUseCase: GetHallOfFameUseCase,
+    private readonly getHallOfFameChampionsUseCase: GetHallOfFameChampionsUseCase,
+    private readonly getHallOfFameTitlesUseCase: GetHallOfFameTitlesUseCase,
+    private readonly getHallOfFamePlayersUseCase: GetHallOfFamePlayersUseCase,
+    private readonly getHallOfFameRecordsUseCase: GetHallOfFameRecordsUseCase,
+    private readonly getHallOfFameCampaignsUseCase: GetHallOfFameCampaignsUseCase,
     private readonly updateTournamentUseCase: UpdateTournamentUseCase,
     private readonly removeTournamentUseCase: RemoveTournamentUseCase,
     private readonly finishTournamentUseCase: FinishTournamentUseCase,
@@ -138,6 +153,41 @@ export class TournamentsFacade {
     query: GetHallOfFameRequestDTO,
   ): Promise<GetHallOfFameResponseDTO> {
     return this.getHallOfFameUseCase.execute(seasonId, query.format);
+  }
+
+  getHallOfFameChampions(
+    seasonId: string,
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameChampionsResponseDTO> {
+    return this.getHallOfFameChampionsUseCase.execute(seasonId, query.format);
+  }
+
+  getHallOfFameTitles(
+    seasonId: string,
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameTitlesResponseDTO> {
+    return this.getHallOfFameTitlesUseCase.execute(seasonId, query.format);
+  }
+
+  getHallOfFamePlayers(
+    seasonId: string,
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFamePlayersResponseDTO> {
+    return this.getHallOfFamePlayersUseCase.execute(seasonId, query.format);
+  }
+
+  getHallOfFameRecords(
+    seasonId: string,
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameRecordsResponseDTO> {
+    return this.getHallOfFameRecordsUseCase.execute(seasonId, query.format);
+  }
+
+  getHallOfFameCampaigns(
+    seasonId: string,
+    query: GetHallOfFameRequestDTO,
+  ): Promise<GetHallOfFameCampaignsResponseDTO> {
+    return this.getHallOfFameCampaignsUseCase.execute(seasonId, query.format);
   }
 
   update(

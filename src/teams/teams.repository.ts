@@ -425,6 +425,8 @@ export class TeamsRepository {
 
   // teamId já vem fixo do parâmetro: o where filtra por Goal.teamId (o time
   // de fato naquele gol), não há ambiguidade de qual time exibir aqui.
+  // Todos são do mesmo time, então jogos/fase do time não desempatam: o
+  // id do jogador só deixa o corte do top N estável.
   async findTopScorersForTeam(
     teamId: string,
     limit: number,
@@ -433,7 +435,7 @@ export class TeamsRepository {
       by: ['scorerId'],
       where: { teamId },
       _count: { scorerId: true },
-      orderBy: { _count: { scorerId: 'desc' } },
+      orderBy: [{ _count: { scorerId: 'desc' } }, { scorerId: 'asc' }],
       take: limit,
     });
 
@@ -455,7 +457,7 @@ export class TeamsRepository {
         assistId: { not: null },
       },
       _count: { assistId: true },
-      orderBy: { _count: { assistId: 'desc' } },
+      orderBy: [{ _count: { assistId: 'desc' } }, { assistId: 'asc' }],
       take: limit,
     });
 

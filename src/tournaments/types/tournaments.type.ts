@@ -82,6 +82,8 @@ export type TournamentPrizeType =
 // buildGroupStageQualifiersBracket). Só fases KNOCKOUT têm bye.
 export type PhaseWithByes = PhaseSummary & { byeTeamIds: string[] };
 
+export type PhaseWithMatches = PhaseSummary & { matches: MatchWithTeams[] };
+
 // currentPhase/phases/byeTeamIds de TournamentSummary, derivados de uma
 // única leitura das fases (ver toPhaseOverview).
 export type TournamentPhaseOverview = {
