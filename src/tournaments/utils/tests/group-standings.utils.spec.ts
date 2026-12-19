@@ -101,7 +101,7 @@ describe('computeGroupStandings', () => {
     expect(second.teamId).toBe('t2');
   });
 
-  it('guarda os últimos 5 jogos, mais recente primeiro', () => {
+  it('guarda os últimos 5 jogos, mais recente por último', () => {
     const matches: GroupStandingMatch[] = [
       {
         homeTeamId: 't1',
@@ -124,7 +124,7 @@ describe('computeGroupStandings', () => {
 
     expect(standings[0]).toMatchObject({
       teamId: 't1',
-      last5: ['D', 'L', 'W'],
+      last5: ['W', 'L', 'D'],
     });
   });
 

@@ -37,6 +37,7 @@ export const buildPlayersFilter = (
     ageMax: query.ageMax,
     overallMin: query.overallMin,
     overallMax: query.overallMax,
+    favoritesOnly: query.favoritesOnly,
     skillRatingRanges: Object.keys(skillRatingRanges).length
       ? skillRatingRanges
       : undefined,

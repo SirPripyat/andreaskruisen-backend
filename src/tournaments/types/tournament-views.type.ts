@@ -63,11 +63,27 @@ export type MatchupTeam = TeamSummary & {
   owner: TeamOwner | null;
 };
 
-// Time que venceu a fase decisiva do torneio (ver GetChampionTeamIdUseCase);
-// null enquanto o torneio não foi encerrado (FinishTournamentUseCase) ou se
-// a fase decisiva não tem como ter um campeão único.
+// Progresso da fase atual (mesmos campos de TournamentStats) — vai em cada
+// item do GET /tournaments pra que a listagem não precise do GET /:id.
+export type TournamentProgress = Pick<
+  TournamentStats,
+  'currentRound' | 'totalRounds' | 'playedMatches' | 'totalMatches'
+>;
+
+// GET /tournaments — cada torneio da temporada com o campeão, o progresso da
+// fase atual e a campanha do time do usuário (ver ListTournamentsUseCase).
 export type TournamentListItem = TournamentSummary & {
+  // Time que venceu a fase decisiva do torneio (ver GetChampionTeamIdUseCase);
+  // null enquanto o torneio não foi encerrado (FinishTournamentUseCase) ou se
+  // a fase decisiva não tem como ter um campeão único.
   champion: MatchupTeam | null;
+  // true = o time do usuário (squad dele na temporada) disputa o torneio.
+  isParticipating: boolean;
+  // Só preenchidos quando isParticipating (ver GetMyTournamentCampaignUseCase).
+  myStanding: MyStanding | null;
+  nextMatch: NextMatchSummary | null;
+  // null depois que o torneio é encerrado.
+  progress: TournamentProgress | null;
 };
 
 export type Matchup = {
@@ -167,12 +183,32 @@ export type TournamentStats = {
   currentRound: number | null;
   totalRounds: number | null;
   topScorer: GoalLeader | null;
+  // Top 5 da artilharia (topScorer é o 1º daqui) — a página de detalhe
+  // mostra sem precisar do GET /:id/top-scorers, que fica pra aba completa.
+  topScorers: GoalLeader[];
   topAssist: GoalLeader | null;
   nextMatch: NextMatchSummary | null;
 };
 
-// GET /tournaments/:id — o torneio com as estatísticas da fase atual.
-export type TournamentDetail = TournamentSummary & TournamentStats;
+// Campanha do time do usuário no torneio do GET /tournaments/:id — mesmos
+// dados que o GET /tournaments manda por item, mais o time em si (nome e
+// escudo), pra tela de detalhe não depender da listagem nem do GET /clubs/:id.
+export type MyTournamentCampaignDetail = {
+  team: TeamSummary;
+  myStanding: MyStanding | null;
+  nextMatch: NextMatchSummary | null;
+};
+
+// GET /tournaments/:id — o torneio com as estatísticas da fase atual, o
+// campeão (quando encerrado) e a campanha do time do usuário.
+export type TournamentDetail = TournamentSummary &
+  TournamentStats & {
+    // null enquanto o torneio não foi encerrado ou a fase decisiva não tem
+    // campeão único (ver GetChampionTeamIdUseCase).
+    champion: MatchupTeam | null;
+    // null = o usuário não tem time na temporada ou o time não disputa.
+    myCampaign: MyTournamentCampaignDetail | null;
+  };
 
 export type TeamTitle = {
   tournamentId: string;

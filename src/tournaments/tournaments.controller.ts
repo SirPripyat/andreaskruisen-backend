@@ -15,7 +15,10 @@ import {
 import { UserRole } from '../../generated/prisma/client';
 import { Roles } from '../auth/roles.decorator';
 import { RolesGuard } from '../auth/roles.guard';
-import { SessionAuthGuard } from '../auth/session-auth.guard';
+import {
+  AuthenticatedRequest,
+  SessionAuthGuard,
+} from '../auth/session-auth.guard';
 import { ZodValidationPipe } from '../commons/pipes/zod-validation.pipe';
 import {
   RequiredSeasonScopedRequest,
@@ -73,17 +76,11 @@ export class TournamentsController {
   @Get()
   @UseGuards(SessionAuthGuard, SeasonContextGuard)
   findBySeason(@Req() request: RequiredSeasonScopedRequest) {
-    return this.facade.findBySeason(request.seasonId);
+    return this.facade.findBySeason(request.seasonId, request.user.id);
   }
 
-  // Precisa vir antes de ':id' pro Nest não casar "mine" como se fosse o id.
-  @Get('mine')
-  @UseGuards(SessionAuthGuard, SeasonContextGuard)
-  findMine(@Req() request: RequiredSeasonScopedRequest) {
-    return this.facade.findMine(request.seasonId, request.user.id);
-  }
-
-  // Mesmo motivo de 'mine': precisa vir antes de ':id'.
+  // Precisa vir antes de ':id' pro Nest não casar "hall-of-fame" como se
+  // fosse o id.
   @Get('hall-of-fame')
   @UseGuards(SessionAuthGuard, SeasonContextGuard)
   getHallOfFame(
@@ -145,8 +142,8 @@ export class TournamentsController {
   }
 
   @Get(':id')
-  getOne(@Param('id') id: string) {
-    return this.facade.getOne(id);
+  getOne(@Req() request: AuthenticatedRequest, @Param('id') id: string) {
+    return this.facade.getOne(id, request.user.id);
   }
 
   @Get(':id/situation')

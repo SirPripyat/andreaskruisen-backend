@@ -95,7 +95,6 @@ export class AwardMatchPrizesUseCase {
       if (!squadId) continue;
 
       await this.awardTournamentPrizeUseCase.execute({
-        seasonId: match.seasonId,
         squadId,
         type: prize.type,
         targetAmount: prize.amount,
@@ -156,7 +155,6 @@ export class AwardMatchPrizesUseCase {
       if (!squadId) continue;
 
       await this.awardTournamentPrizeUseCase.execute({
-        seasonId: match.seasonId,
         squadId,
         type: 'RANKING',
         targetAmount: rankingReward(
@@ -175,7 +173,6 @@ export class AwardMatchPrizesUseCase {
     };
 
     await this.awardChampionAndRunnerUp(
-      match.seasonId,
       championInput,
       squadIdByTeamId,
       { phaseId: match.phaseId },
@@ -210,7 +207,6 @@ export class AwardMatchPrizesUseCase {
     };
 
     await this.awardChampionAndRunnerUp(
-      match.seasonId,
       championInput,
       squadIdByTeamId,
       { matchId: match.id },
@@ -219,7 +215,6 @@ export class AwardMatchPrizesUseCase {
   }
 
   private async awardChampionAndRunnerUp(
-    seasonId: string,
     championInput: Parameters<typeof determineChampionTeamId>[0],
     squadIdByTeamId: Map<string, string>,
     link: { matchId: string } | { phaseId: string },
@@ -233,7 +228,6 @@ export class AwardMatchPrizesUseCase {
       : undefined;
     if (championSquadId) {
       await this.awardTournamentPrizeUseCase.execute({
-        seasonId,
         squadId: championSquadId,
         type: 'CHAMPION',
         targetAmount: prizes.champion,
@@ -246,7 +240,6 @@ export class AwardMatchPrizesUseCase {
       : undefined;
     if (runnerUpSquadId) {
       await this.awardTournamentPrizeUseCase.execute({
-        seasonId,
         squadId: runnerUpSquadId,
         type: 'RUNNER_UP',
         targetAmount: prizes.runnerUp,

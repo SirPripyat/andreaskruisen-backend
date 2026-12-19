@@ -83,6 +83,18 @@ export class TournamentsRepository {
     });
   }
 
+  async isTeamInTournament(
+    tournamentId: string,
+    teamId: string,
+  ): Promise<boolean> {
+    const entry = await this.txHost.tx.tournamentTeam.findUnique({
+      where: { tournamentId_teamId: { tournamentId, teamId } },
+      select: { id: true },
+    });
+
+    return entry !== null;
+  }
+
   async findTournamentsByTeam(
     teamId: string,
     seasonId?: string,
@@ -274,6 +286,8 @@ export class TournamentsRepository {
   ): Promise<GroupPhaseMatch[]> {
     const matches = await this.txHost.tx.match.findMany({
       where: { phaseId, ...(groupLabel ? { groupLabel } : {}) },
+      // Cronológico: o `last5` da classificação depende dessa ordem.
+      orderBy: [{ playedAt: 'asc' }, { createdAt: 'asc' }],
       select: {
         homeTeamId: true,
         awayTeamId: true,

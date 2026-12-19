@@ -411,7 +411,6 @@ model User {
   squads             Squad[]
   transfersRequested Transfer[]
   favoritePlayers    FavoritePlayer[]
-  notifications      Notification[]
 
   openedNegotiationWindows NegotiationWindow[] @relation("NegotiationWindowOpenedBy")
   closedNegotiationWindows NegotiationWindow[] @relation("NegotiationWindowClosedBy")
@@ -459,7 +458,6 @@ model Season {
   favoritePlayers    FavoritePlayer[]
   rulesets           Ruleset[]
   negotiationWindows NegotiationWindow[]
-  notifications      Notification[]
 }
 
 // Regras de economia da temporada (ver CLAUDE.md, "princípio mais
@@ -1084,40 +1082,6 @@ model DirectNegotiationClause {
   createdAt DateTime @default(now())
 
   @@index([negotiationId])
-}
-
-enum NotificationType {
-  TRANSFER_COMPLETED
-  TOURNAMENT_PRIZE_AWARDED
-  AUDIT_DISCREPANCY_FOUND
-  NEGOTIATION_PROPOSED
-  NEGOTIATION_ACCEPTED
-  NEGOTIATION_REJECTED
-  SEASON_STARTED
-}
-
-// Notificação assíncrona gerada a partir de um evento de domínio (ver
-// src/notifications/events) — transferência concluída, prêmio de torneio
-// creditado, auditoria com divergência. Isolada por seasonId (como
-// squads/transfers/negociações) pra quem trocou de temporada não ver
-// notificação de uma temporada antiga nem de outra. Fora isso fica achatada
-// (sem relação direta pra transfer/squad) porque cada tipo referencia
-// entidades diferentes; o vínculo com o recurso de origem vai em `metadata`.
-model Notification {
-  id       String           @id @default(uuid()) @db.Uuid
-  seasonId String           @db.Uuid
-  season   Season           @relation(fields: [seasonId], references: [id])
-  userId   String           @db.Uuid
-  user     User             @relation(fields: [userId], references: [id])
-  type     NotificationType
-  title    String
-  message  String
-  metadata Json?
-
-  readAt    DateTime?
-  createdAt DateTime  @default(now())
-
-  @@index([seasonId, userId, readAt])
 }
 
 // Período, aberto e fechado manualmente pelo admin, em que transferências

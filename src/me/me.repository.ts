@@ -9,7 +9,7 @@ import {
   SelectSeasonResponseDTO,
   UpdateMeResponseDTO,
 } from './dto';
-import { UpdateMe } from './types';
+import { SquadBalance, UpdateMe } from './types';
 
 @Injectable()
 export class MeRepository {
@@ -211,5 +211,35 @@ export class MeRepository {
             : [];
         }),
       );
+  }
+
+  // Saldo = soma do ledger (append-only) do squad do usuário na temporada.
+  // Null quando o usuário não tem squad nessa temporada.
+  async findSquadBalance(
+    userId: string,
+    seasonId: string,
+  ): Promise<SquadBalance | null> {
+    const squad = await this.txHost.tx.squad.findUnique({
+      where: { seasonId_userId: { seasonId, userId } },
+      select: { id: true },
+    });
+
+    if (!squad) return null;
+
+    const [coins, coupons] = await Promise.all([
+      this.txHost.tx.coinTransaction.aggregate({
+        where: { squadId: squad.id },
+        _sum: { amount: true },
+      }),
+      this.txHost.tx.couponTransaction.aggregate({
+        where: { squadId: squad.id },
+        _sum: { amount: true },
+      }),
+    ]);
+
+    return {
+      coins: coins._sum.amount ?? 0,
+      couponBalance: coupons._sum.amount ?? 0,
+    };
   }
 }

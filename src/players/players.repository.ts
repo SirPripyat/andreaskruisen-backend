@@ -24,6 +24,16 @@ import {
 } from './types';
 import { ageRangeToBirthdateRange } from './utils';
 
+// Dono do time na temporada = usuário do Squad (seasonId, teamId) é único,
+// então vem no máximo um. Sem Squad = time da CPU.
+const teamWithSeasonOwner = (seasonId: string) =>
+  ({
+    squads: {
+      where: { seasonId },
+      select: { user: { select: { id: true, name: true } } },
+    },
+  }) satisfies Prisma.TeamInclude;
+
 @Injectable()
 export class PlayersRepository {
   constructor(
@@ -53,7 +63,7 @@ export class PlayersRepository {
         },
         seasonAssignments: {
           where: { seasonId },
-          include: { team: true },
+          include: { team: { include: teamWithSeasonOwner(seasonId) } },
         },
         favoritedBy: { where: { userId, seasonId }, select: { id: true } },
         _count: { select: { goalsScored: true, goalsAssisted: true } },
@@ -141,11 +151,21 @@ export class PlayersRepository {
       seasonId,
       ...(filter.clubId ? { teamId: filter.clubId } : {}),
       ...(filter.leagueId ? { team: { leagueId: filter.leagueId } } : {}),
-      player: playerWhere,
+      player: {
+        ...playerWhere,
+        ...(filter.favoritesOnly
+          ? { favoritedBy: { some: { userId, seasonId } } }
+          : {}),
+      },
     };
-    const orderBy = {
-      player: { [PLAYER_ORDER_BY_FIELD[sort.sortBy]]: sort.sortOrder },
-    };
+    const orderBy: Prisma.PlayerTeamAssignmentOrderByWithRelationInput[] = [
+      { player: { [PLAYER_ORDER_BY_FIELD[sort.sortBy]]: sort.sortOrder } },
+      {
+        player: {
+          id: 'asc',
+        },
+      },
+    ];
 
     return paginate(
       () => this.txHost.tx.playerTeamAssignment.count({ where }),
@@ -156,7 +176,7 @@ export class PlayersRepository {
           take,
           orderBy,
           include: {
-            team: true,
+            team: { include: teamWithSeasonOwner(seasonId) },
             player: {
               include: {
                 nationality: true,
@@ -165,6 +185,20 @@ export class PlayersRepository {
                 favoritedBy: {
                   where: { userId, seasonId },
                   select: { id: true },
+                },
+                _count: {
+                  select: {
+                    goalsScored: {
+                      where: {
+                        match: { phase: { tournament: { seasonId } } },
+                      },
+                    },
+                    goalsAssisted: {
+                      where: {
+                        match: { phase: { tournament: { seasonId } } },
+                      },
+                    },
+                  },
                 },
               },
             },

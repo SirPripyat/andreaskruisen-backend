@@ -83,6 +83,9 @@ export type PlayersFilter = {
   overallMin?: number;
   overallMax?: number;
   skillRatingRanges?: SkillRatingRanges;
+  // Só faz sentido no escopo de temporada (favoritos são por usuário +
+  // temporada); findPaginated ignora.
+  favoritesOnly?: boolean;
 };
 
 export type UpsertPlayerData = {
@@ -149,7 +152,18 @@ export type PlayerListItem = {
   latestRating: { overallRating: number; capturedAt: Date } | null;
 };
 
-export type PlayerSearchItem = PlayerListItem & { isFavorite: boolean };
+// Usuário dono do time na temporada (via Squad). null = time da CPU.
+export type TeamOwner = { id: string; name: string };
+
+export type SeasonPlayerTeam = PlayerListItem['team'] & {
+  owner: TeamOwner | null;
+};
+
+export type PlayerSearchItem = Omit<PlayerListItem, 'team'> & {
+  team: SeasonPlayerTeam;
+  isFavorite: boolean;
+  stats: PlayerStats;
+};
 
 export type PlayerRatingHistoryItem = Omit<
   PlayerRatingSnapshot,
@@ -175,7 +189,7 @@ export type PlayerDetail = {
   photoUrl: string;
   birthdate: Date;
   preferredFoot: string;
-  team: { id: string; name: string; crestUrl: string };
+  team: SeasonPlayerTeam;
   nationality: { id: string; name: string; flagUrl: string };
   positions: { position: string; isPrimary: boolean }[];
   latestRating: PlayerRatingHistoryItem | null;

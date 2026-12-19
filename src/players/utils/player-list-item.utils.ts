@@ -1,4 +1,4 @@
-import { PlayerListItem } from '../types';
+import { PlayerListItem, TeamOwner } from '../types';
 
 export const toPlayerListItem = (
   player: {
@@ -37,3 +37,12 @@ export const toPlayerListItem = (
       }
     : null,
 });
+
+// Recebe os squads do time já filtrados pela temporada (no máximo um, pelo
+// @@unique([seasonId, teamId])). Vazio = time da CPU.
+export const toTeamOwner = (
+  squads: { user: { id: string; name: string } }[],
+): TeamOwner | null => {
+  const owner = squads[0]?.user;
+  return owner ? { id: owner.id, name: owner.name } : null;
+};

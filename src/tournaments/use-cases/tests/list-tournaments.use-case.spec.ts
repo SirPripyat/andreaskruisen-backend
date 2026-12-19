@@ -1,7 +1,9 @@
 import { Tournament } from '../../../../generated/prisma/client';
+import { SquadsRepository } from '../../../squads/squads.repository';
 import { TournamentsRepository } from '../../tournaments.repository';
 import { PhaseSummary, TeamSummary } from '../../types';
 import { GetChampionTeamIdUseCase } from '../get-champion-team-id.use-case';
+import { GetMyTournamentCampaignUseCase } from '../get-my-tournament-campaign.use-case';
 import { ListTournamentsUseCase } from '../list-tournaments.use-case';
 
 const buildTournament = (overrides: Partial<Tournament>): Tournament =>
@@ -35,6 +37,8 @@ const buildUseCase = (tournaments: Tournament[]) => {
     findPhasesWithByes: jest
       .fn()
       .mockResolvedValue([{ ...phase, byeTeamIds: [] }]),
+    findMatchesByPhase: jest.fn().mockResolvedValue([]),
+    findByTeamAndSeason: jest.fn().mockResolvedValue([]),
     findTeamsByIds: jest.fn().mockResolvedValue([team]),
     findOwnersByTeamIds: jest
       .fn()
@@ -45,9 +49,19 @@ const buildUseCase = (tournaments: Tournament[]) => {
     execute: jest.fn().mockResolvedValue(team.id),
   } as unknown as GetChampionTeamIdUseCase;
 
+  const squadsRepository = {
+    findByUserAndSeason: jest.fn().mockResolvedValue(null),
+  } as unknown as SquadsRepository;
+
+  const getMyTournamentCampaignUseCase = {
+    execute: jest.fn(),
+  } as unknown as GetMyTournamentCampaignUseCase;
+
   const useCase = new ListTournamentsUseCase(
     tournamentsRepository,
+    squadsRepository,
     getChampionTeamIdUseCase,
+    getMyTournamentCampaignUseCase,
   );
 
   return { useCase, tournamentsRepository, getChampionTeamIdUseCase };
@@ -58,7 +72,7 @@ describe('ListTournamentsUseCase', () => {
     const tournament = buildTournament({ finishedAt: new Date() });
     const { useCase, getChampionTeamIdUseCase } = buildUseCase([tournament]);
 
-    const [result] = await useCase.execute('season-1');
+    const [result] = await useCase.execute('season-1', 'user-1');
 
     expect(getChampionTeamIdUseCase.execute).toHaveBeenCalledWith(
       tournament.id,
@@ -74,7 +88,7 @@ describe('ListTournamentsUseCase', () => {
     const tournament = buildTournament({ finishedAt: null });
     const { useCase, getChampionTeamIdUseCase } = buildUseCase([tournament]);
 
-    const [result] = await useCase.execute('season-1');
+    const [result] = await useCase.execute('season-1', 'user-1');
 
     expect(getChampionTeamIdUseCase.execute).not.toHaveBeenCalled();
     expect(result.champion).toBeNull();

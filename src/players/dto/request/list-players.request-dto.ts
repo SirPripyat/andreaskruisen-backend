@@ -43,6 +43,10 @@ export const ListPlayersSchema = PaginationSchema.extend({
   ageMax: z.coerce.number().int().min(0).optional(),
   overallMin: z.coerce.number().int().min(0).max(99).optional(),
   overallMax: z.coerce.number().int().min(0).max(99).optional(),
+  favoritesOnly: z
+    .enum(['true', 'false'])
+    .optional()
+    .transform((value) => value === 'true'),
   ...skillRangeFields,
 })
   .extend(createSortSchema(PLAYER_SORT_FIELDS, 'overallRating', 'desc').shape)

@@ -3,6 +3,7 @@ import { TournamentsRepository } from '../tournaments.repository';
 import {
   GoalLeader,
   GoalLeaderRow,
+  MatchWithTeams,
   PhaseSummary,
   TournamentStats,
 } from '../types';
@@ -10,9 +11,13 @@ import { computeRoundProgress, rankGoalLeaderRows } from '../utils';
 import { GetTournamentLeaderTiebreakUseCase } from './get-tournament-leader-tiebreak.use-case';
 import { ResolveGoalLeadersUseCase } from './resolve-goal-leaders.use-case';
 
+// Quantos artilheiros vão no detalhe (ver TournamentStats.topScorers).
+const DETAIL_TOP_SCORERS_LIMIT = 5;
+
 // Estatísticas da fase atual (partidas, rodada, artilheiro/garçom e o próximo
 // jogo de algum time com dono) — compõem o GET /tournaments/:id (ver
-// GetTournamentUseCase), que já resolveu o torneio e a fase atual.
+// GetTournamentUseCase), que já resolveu o torneio, a fase atual e as
+// partidas dela.
 @Injectable()
 export class GetTournamentStatsUseCase {
   constructor(
@@ -24,11 +29,8 @@ export class GetTournamentStatsUseCase {
   async execute(
     tournament: { id: string; seasonId: string },
     currentPhase: PhaseSummary | null,
+    matches: MatchWithTeams[],
   ): Promise<TournamentStats> {
-    const matches = currentPhase
-      ? await this.tournamentsRepository.findMatchesByPhase(currentPhase.id)
-      : [];
-
     const ownerByTeamId = await this.tournamentsRepository.findOwnersByTeamIds(
       [
         ...new Set(
@@ -52,11 +54,12 @@ export class GetTournamentStatsUseCase {
       this.tournamentsRepository.findTopAssists(tournament.id),
       this.getTournamentLeaderTiebreakUseCase.execute(tournament.id),
     ]);
-    const [topScorer] = rankGoalLeaderRows(scorerRows, tiebreak, 1);
     const [topAssist] = rankGoalLeaderRows(assistRows, tiebreak, 1);
 
-    const [topScorerLeader, topAssistLeader] = await Promise.all([
-      this.resolveGoalLeader(topScorer),
+    const [topScorers, topAssistLeader] = await Promise.all([
+      this.resolveGoalLeadersUseCase.execute(
+        rankGoalLeaderRows(scorerRows, tiebreak, DETAIL_TOP_SCORERS_LIMIT),
+      ),
       this.resolveGoalLeader(topAssist),
     ]);
 
@@ -82,7 +85,8 @@ export class GetTournamentStatsUseCase {
       playedMatches,
       remainingMatches: matches.length - playedMatches,
       ...computeRoundProgress(matches),
-      topScorer: topScorerLeader,
+      topScorer: topScorers[0] ?? null,
+      topScorers,
       topAssist: topAssistLeader,
       nextMatch: getNextMatch(),
     };

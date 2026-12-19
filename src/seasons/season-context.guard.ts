@@ -38,7 +38,7 @@ export class OptionalSeasonContextGuard implements CanActivate {
 }
 
 // Exige seasonId resolvido: usado por todo o resto (squads, transfers,
-// tournaments, notifications, players, teams, favorites, negotiations...).
+// tournaments, players, teams, favorites, negotiations...).
 // Rejeita a requisição em vez de deixar passar com seasonId null, porque o
 // contrato "front-end só chama depois de ver seasonId em /me" não é
 // garantido em runtime.

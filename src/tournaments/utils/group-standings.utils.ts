@@ -100,7 +100,7 @@ export const computeGroupStandings = (
         acc.played > 0
           ? Math.round((acc.points / (acc.played * POINTS_PER_WIN)) * 1000) / 10
           : 0,
-      last5: acc.results.slice(-LAST_N_MATCHES).reverse(),
+      last5: acc.results.slice(-LAST_N_MATCHES),
     };
   });
 

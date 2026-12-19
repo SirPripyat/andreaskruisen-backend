@@ -4,6 +4,7 @@ import {
   ActiveSeasonResponseDTO,
   AvatarUploadUrlResponseDTO,
   AvatarUrlResponseDTO,
+  GetCoinsResponseDTO,
   GetDashboardResponseDTO,
   GetMeResponseDTO,
   SelectSeasonResponseDTO,
@@ -14,6 +15,7 @@ import {
   ConfirmAvatarUploadUseCase,
   GetAvatarUploadUrlUseCase,
   GetAvatarUrlUseCase,
+  GetCoinsUseCase,
   GetDashboardUseCase,
   GetMeUseCase,
   GetMyActiveSeasonUseCase,
@@ -32,6 +34,7 @@ export class MeFacade {
     private readonly confirmAvatarUploadUseCase: ConfirmAvatarUploadUseCase,
     private readonly getAvatarUrlUseCase: GetAvatarUrlUseCase,
     private readonly getDashboardUseCase: GetDashboardUseCase,
+    private readonly getCoinsUseCase: GetCoinsUseCase,
   ) {}
 
   getMe(
@@ -70,5 +73,9 @@ export class MeFacade {
 
   getDashboard(id: string, seasonId: string): Promise<GetDashboardResponseDTO> {
     return this.getDashboardUseCase.execute(id, seasonId);
+  }
+
+  getCoins(id: string, seasonId: string): Promise<GetCoinsResponseDTO> {
+    return this.getCoinsUseCase.execute(id, seasonId);
   }
 }

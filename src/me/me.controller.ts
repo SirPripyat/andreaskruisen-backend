@@ -22,6 +22,7 @@ import {
   ActiveSeasonResponseDTO,
   AvatarUploadUrlResponseDTO,
   AvatarUrlResponseDTO,
+  GetCoinsResponseDTO,
   GetDashboardResponseDTO,
   GetMeResponseDTO,
   SelectSeasonRequestDTO,
@@ -97,5 +98,13 @@ export class MeController {
     @Req() request: RequiredSeasonScopedRequest,
   ): Promise<GetDashboardResponseDTO> {
     return this.facade.getDashboard(request.user.id, request.seasonId);
+  }
+
+  @Get('coins')
+  @UseGuards(SeasonContextGuard)
+  getCoins(
+    @Req() request: RequiredSeasonScopedRequest,
+  ): Promise<GetCoinsResponseDTO> {
+    return this.facade.getCoins(request.user.id, request.seasonId);
   }
 }

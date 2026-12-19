@@ -13,6 +13,7 @@ export * from './get-hall-of-fame-champions.use-case';
 export * from './get-hall-of-fame-players.use-case';
 export * from './get-hall-of-fame-records.use-case';
 export * from './get-hall-of-fame-titles.use-case';
+export * from './get-my-tournament-campaign.use-case';
 export * from './get-titles-for-team.use-case';
 export * from './get-top-assists.use-case';
 export * from './get-top-scorers.use-case';

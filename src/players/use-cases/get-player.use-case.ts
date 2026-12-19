@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { GetPlayerResponseDTO } from '../dto';
 import { PlayersRepository } from '../players.repository';
+import { toTeamOwner } from '../utils';
 
 @Injectable()
 export class GetPlayerUseCase {
@@ -63,6 +64,7 @@ export class GetPlayerUseCase {
         id: assignment.team.id,
         name: assignment.team.name,
         crestUrl: assignment.team.crestUrl,
+        owner: toTeamOwner(assignment.team.squads),
       },
       nationality: {
         id: player.nationality.id,

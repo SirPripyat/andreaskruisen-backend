@@ -14,6 +14,7 @@ import {
   ConfirmAvatarUploadUseCase,
   GetAvatarUploadUrlUseCase,
   GetAvatarUrlUseCase,
+  GetCoinsUseCase,
   GetDashboardUseCase,
   GetMeUseCase,
   GetMyActiveSeasonUseCase,
@@ -45,6 +46,7 @@ import {
     GetAvatarUrlUseCase,
     ConfirmAvatarUploadUseCase,
     GetDashboardUseCase,
+    GetCoinsUseCase,
   ],
 })
 export class MeModule {}

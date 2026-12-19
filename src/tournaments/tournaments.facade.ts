@@ -1,10 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { ClsService } from 'nestjs-cls';
-import {
-  flushPendingTournamentPrizeEvents,
-  TOURNAMENT_PRIZE_AWARDED_EVENT,
-} from '../notifications/events';
 import {
   CreateTournamentRequestDTO,
   CreateTournamentResponseDTO,
@@ -27,7 +21,6 @@ import {
   GetTournamentGroupResponseDTO,
   GetTournamentResponseDTO,
   GetTournamentSituationResponseDTO,
-  ListMyTournamentsResponseDTO,
   ListTournamentsResponseDTO,
   UpdateTournamentRequestDTO,
   UpdateTournamentResponseDTO,
@@ -49,7 +42,6 @@ import {
   GetTournamentGroupUseCase,
   GetTournamentSituationUseCase,
   GetTournamentUseCase,
-  ListMyTournamentsUseCase,
   ListTournamentsUseCase,
   RemoveTournamentUseCase,
   UpdateTournamentUseCase,
@@ -77,9 +69,6 @@ export class TournamentsFacade {
     private readonly updateTournamentUseCase: UpdateTournamentUseCase,
     private readonly removeTournamentUseCase: RemoveTournamentUseCase,
     private readonly finishTournamentUseCase: FinishTournamentUseCase,
-    private readonly listMyTournamentsUseCase: ListMyTournamentsUseCase,
-    private readonly eventEmitter: EventEmitter2,
-    private readonly cls: ClsService,
   ) {}
 
   create(
@@ -96,19 +85,15 @@ export class TournamentsFacade {
     return this.drawPreviewUseCase.execute(seasonId, dto);
   }
 
-  findBySeason(seasonId: string): Promise<ListTournamentsResponseDTO> {
-    return this.listTournamentsUseCase.execute(seasonId);
-  }
-
-  findMine(
+  findBySeason(
     seasonId: string,
     userId: string,
-  ): Promise<ListMyTournamentsResponseDTO> {
-    return this.listMyTournamentsUseCase.execute(seasonId, userId);
+  ): Promise<ListTournamentsResponseDTO> {
+    return this.listTournamentsUseCase.execute(seasonId, userId);
   }
 
-  getOne(id: string): Promise<GetTournamentResponseDTO> {
-    return this.getTournamentUseCase.execute(id);
+  getOne(id: string, userId: string): Promise<GetTournamentResponseDTO> {
+    return this.getTournamentUseCase.execute(id, userId);
   }
 
   getSituation(
@@ -133,11 +118,8 @@ export class TournamentsFacade {
     return this.getTournamentFixturesUseCase.execute(id, query.onlyOwnedTeams);
   }
 
-  async advancePhase(id: string, phaseId: string): Promise<void> {
-    await this.advancePhaseUseCase.execute(id, phaseId);
-
-    for (const event of flushPendingTournamentPrizeEvents(this.cls))
-      this.eventEmitter.emit(TOURNAMENT_PRIZE_AWARDED_EVENT, event);
+  advancePhase(id: string, phaseId: string): Promise<void> {
+    return this.advancePhaseUseCase.execute(id, phaseId);
   }
 
   getTopScorers(id: string): Promise<GetTopScorersResponseDTO> {

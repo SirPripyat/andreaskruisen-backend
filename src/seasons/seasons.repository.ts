@@ -112,7 +112,6 @@ export class SeasonsRepository {
     await this.txHost.tx.negotiationWindow.deleteMany({
       where: { seasonId: id },
     });
-    await this.txHost.tx.notification.deleteMany({ where: { seasonId: id } });
     await this.txHost.tx.ruleset.deleteMany({ where: { seasonId: id } });
 
     return this.txHost.tx.season.delete({ where: { id } });

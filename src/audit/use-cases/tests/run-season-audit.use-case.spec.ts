@@ -1,5 +1,3 @@
-import { EventEmitter2 } from '@nestjs/event-emitter';
-import { AUDIT_DISCREPANCY_FOUND_EVENT } from '../../../notifications/events';
 import { AuditDirectNegotiationsUseCase } from '../audit-direct-negotiations.use-case';
 import { AuditSquadBalancesUseCase } from '../audit-squad-balances.use-case';
 import { AuditTournamentPrizesUseCase } from '../audit-tournament-prizes.use-case';
@@ -19,38 +17,30 @@ const buildUseCase = (findings: unknown[]) => {
   const auditTournamentPrizesUseCase = {
     execute: jest.fn().mockResolvedValue([]),
   } as unknown as AuditTournamentPrizesUseCase;
-  const eventEmitter = { emit: jest.fn() } as unknown as EventEmitter2;
 
-  const useCase = new RunSeasonAuditUseCase(
+  return new RunSeasonAuditUseCase(
     auditSquadBalancesUseCase,
     auditTransfersUseCase,
     auditDirectNegotiationsUseCase,
     auditTournamentPrizesUseCase,
-    eventEmitter,
   );
-
-  return { useCase, eventEmitter };
 };
 
 describe('RunSeasonAuditUseCase', () => {
-  it('emite o evento de divergência quando a auditoria encontra algo', async () => {
-    const { useCase, eventEmitter } = buildUseCase([
-      { issue: 'saldo negativo' },
-    ]);
+  it('junta as divergências de todas as auditorias no relatório', async () => {
+    const useCase = buildUseCase([{ issue: 'saldo negativo' }]);
 
-    await useCase.execute('season-1');
+    const report = await useCase.execute('season-1');
 
-    expect(eventEmitter.emit).toHaveBeenCalledWith(
-      AUDIT_DISCREPANCY_FOUND_EVENT,
-      { seasonId: 'season-1', findingsCount: 1 },
-    );
+    expect(report.seasonId).toBe('season-1');
+    expect(report.findings).toEqual([{ issue: 'saldo negativo' }]);
   });
 
-  it('não emite nada quando a auditoria não encontra divergência', async () => {
-    const { useCase, eventEmitter } = buildUseCase([]);
+  it('devolve relatório vazio quando não há divergência', async () => {
+    const useCase = buildUseCase([]);
 
-    await useCase.execute('season-1');
+    const report = await useCase.execute('season-1');
 
-    expect(eventEmitter.emit).not.toHaveBeenCalled();
+    expect(report.findings).toEqual([]);
   });
 });

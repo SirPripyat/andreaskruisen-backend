@@ -381,6 +381,11 @@ export class TransfersRepository {
           seasonId,
           teamId,
           player: { positions: { some: { isPrimary: true, position } } },
+          // Quem já é titular em OUTRO slot (ex: zagueiro de origem escalado
+          // de LD) não disputa este: rebaixá-lo abriria um buraco no slot
+          // dele, que topUpStarters não tem como preencher com a posição
+          // certa sem desmontar a formação.
+          OR: [{ isStarter: false }, { lineupPosition: position }],
         },
         select: { playerId: true },
         orderBy: { player: { latestOverallRating: 'desc' } },
@@ -408,11 +413,22 @@ export class TransfersRepository {
     }
   }
 
+  // Completa os titulares preenchendo exatamente os slots que ficaram vagos
+  // na escalação (TeamLineupSlot, a mesma base de recomputeStartersForPosition)
+  // — nunca põe o reserva promovido na posição primária dele sem checar a
+  // vaga, senão o time fica com uma formação impossível (ex: 3 ZAG num
+  // 4-2-3-1 porque o melhor reserva por overall era zagueiro e a vaga aberta
+  // era de LD). Pra cada vaga, prefere quem tem a posição como primária,
+  // depois como secundária, e só então o melhor overall que sobrou.
   private async topUpStarters(seasonId: string, teamId: string): Promise<void> {
-    const [requiredTotal, currentStarters, bench] = await Promise.all([
-      this.txHost.tx.teamLineupSlot.count({ where: { teamId } }),
-      this.txHost.tx.playerTeamAssignment.count({
+    const [requiredSlots, starters, bench] = await Promise.all([
+      this.txHost.tx.teamLineupSlot.findMany({
+        where: { teamId },
+        select: { position: true },
+      }),
+      this.txHost.tx.playerTeamAssignment.findMany({
         where: { seasonId, teamId, isStarter: true },
+        select: { lineupPosition: true },
       }),
       this.txHost.tx.playerTeamAssignment.findMany({
         where: { seasonId, teamId, isStarter: false },
@@ -428,24 +444,47 @@ export class TransfersRepository {
       }),
     ]);
 
-    const shortfall = requiredTotal - currentStarters;
+    const shortfall = requiredSlots.length - starters.length;
     if (shortfall <= 0) {
       return;
     }
 
-    const promoted = bench.slice(0, shortfall);
+    const openPositions = requiredSlots.map((slot) => slot.position);
+    for (const { lineupPosition } of starters) {
+      const index = lineupPosition ? openPositions.indexOf(lineupPosition) : -1;
+      if (index !== -1) openPositions.splice(index, 1);
+    }
+
+    const available = [...bench];
+    const promotions: { playerId: string; position: PositionCode }[] = [];
+
+    const takeFor = (position: PositionCode) => {
+      const primaryIndex = available.findIndex(({ player }) =>
+        player.positions.some(
+          (candidate) => candidate.isPrimary && candidate.position === position,
+        ),
+      );
+      const anyIndex = available.findIndex(({ player }) =>
+        player.positions.some((candidate) => candidate.position === position),
+      );
+      const index =
+        primaryIndex !== -1 ? primaryIndex : anyIndex !== -1 ? anyIndex : 0;
+      return available.splice(index, 1)[0];
+    };
+
+    for (const position of openPositions) {
+      if (promotions.length >= shortfall || available.length === 0) break;
+      const promoted = takeFor(position);
+      promotions.push({ playerId: promoted.playerId, position });
+    }
 
     await Promise.all(
-      promoted.map(({ playerId, player }) => {
-        const primary =
-          player.positions.find((candidate) => candidate.isPrimary) ??
-          player.positions[0];
-
-        return this.txHost.tx.playerTeamAssignment.update({
+      promotions.map(({ playerId, position }) =>
+        this.txHost.tx.playerTeamAssignment.update({
           where: { seasonId_playerId: { seasonId, playerId } },
-          data: { isStarter: true, lineupPosition: primary?.position ?? 'ATA' },
-        });
-      }),
+          data: { isStarter: true, lineupPosition: position },
+        }),
+      ),
     );
   }
 
