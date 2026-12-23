@@ -701,6 +701,29 @@ export class TournamentsRepository {
     }));
   }
 
+  // Eleições de Craque do Campeonato já encerradas desses torneios, com os
+  // indicados e os votos — a apuração fica com o use-case (rankBallots).
+  findClosedMvpElections(tournamentIds: string[]) {
+    return this.txHost.tx.mvpElection.findMany({
+      where: { tournamentId: { in: tournamentIds }, stage: 'CLOSED' },
+      select: {
+        tournamentId: true,
+        candidates: {
+          where: { nomineeSource: { not: null } },
+          select: {
+            id: true,
+            indexRank: true,
+            nomineeSource: true,
+            teamId: true,
+            team: { select: { id: true, name: true, crestUrl: true } },
+            player: { select: PLAYER_SUMMARY_SELECT },
+          },
+        },
+        votes: { select: { userId: true, candidateId: true, rank: true } },
+      },
+    });
+  }
+
   async findOwnersByTeamIds(
     teamIds: string[],
     seasonId: string,

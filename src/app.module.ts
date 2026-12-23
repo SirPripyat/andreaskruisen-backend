@@ -17,6 +17,7 @@ import { ImportModule } from './import/import.module';
 import { LeaguesModule } from './leagues/leagues.module';
 import { MatchesModule } from './matches/matches.module';
 import { MeModule } from './me/me.module';
+import { MvpElectionsModule } from './mvp-elections/mvp-elections.module';
 import { NationalitiesModule } from './nationalities/nationalities.module';
 import { NegotiationWindowModule } from './negotiation-window/negotiation-window.module';
 import { NegotiationsModule } from './negotiations/negotiations.module';
@@ -56,6 +57,7 @@ import { UsersModule } from './users/users.module';
     TeamsModule,
     ClubsModule,
     TournamentsModule,
+    MvpElectionsModule,
     MatchesModule,
     TransfersModule,
     NegotiationsModule,
