@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AuthModule } from '../auth/auth.module';
 import { ClubsRepository } from '../clubs/clubs.repository';
+import { MvpElectionsModule } from '../mvp-elections/mvp-elections.module';
 import { RulesetsModule } from '../rulesets/rulesets.module';
 import { SeasonsModule } from '../seasons/seasons.module';
 import { SquadsModule } from '../squads/squads.module';
@@ -44,7 +45,13 @@ import {
 } from './use-cases';
 
 @Module({
-  imports: [AuthModule, SeasonsModule, RulesetsModule, SquadsModule],
+  imports: [
+    AuthModule,
+    SeasonsModule,
+    RulesetsModule,
+    SquadsModule,
+    MvpElectionsModule,
+  ],
   controllers: [TournamentsController],
   providers: [
     TournamentsRepository,

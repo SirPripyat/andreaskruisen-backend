@@ -25,5 +25,6 @@ import {
     SubmitMvpNominationUseCase,
     SubmitMvpBallotUseCase,
   ],
+  exports: [GetOrCreateMvpElectionUseCase],
 })
 export class MvpElectionsModule {}

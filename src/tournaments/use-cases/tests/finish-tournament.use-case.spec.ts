@@ -1,5 +1,6 @@
 import { ConflictException } from '@nestjs/common';
 import { Tournament } from '../../../../generated/prisma/client';
+import { GetOrCreateMvpElectionUseCase } from '../../../mvp-elections/use-cases';
 import { TournamentsRepository } from '../../tournaments.repository';
 import { FindTournamentOrThrowUseCase } from '../find-tournament-or-throw.use-case';
 import { FinishTournamentUseCase } from '../finish-tournament.use-case';
@@ -34,10 +35,15 @@ const buildUseCase = (overrides: {
     execute: jest.fn().mockResolvedValue(overrides.isFinished),
   } as unknown as IsTournamentFinishedUseCase;
 
+  const getOrCreateMvpElectionUseCase = {
+    execute: jest.fn().mockResolvedValue(undefined),
+  } as unknown as GetOrCreateMvpElectionUseCase;
+
   const useCase = new FinishTournamentUseCase(
     tournamentsRepository,
     findTournamentOrThrowUseCase,
     isTournamentFinishedUseCase,
+    getOrCreateMvpElectionUseCase,
   );
 
   return { useCase, tournamentsRepository, tournament };

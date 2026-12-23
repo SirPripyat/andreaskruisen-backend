@@ -109,8 +109,11 @@ const earnsCleanSheets = (player: MvpRosterPlayer | undefined): boolean =>
 
 // Índice de todo jogador elegível do torneio, já ordenado e com as 5 vagas
 // do índice marcadas (máx. 2 por clube). Elegível = está no elenco da
-// temporada de um time do torneio, ou teve gol/assistência no torneio (o
-// time dele passa a ser o que ele mais ajudou).
+// temporada de um time do torneio, ou teve gol/assistência no torneio.
+// O time é o da época do torneio: o que ele mais ajudou nos gols (Goal.teamId
+// é snapshot do momento do gol). Só quem não participou de gol cai no time do
+// elenco — por isso a eleição é criada logo no encerramento, antes de
+// qualquer transferência.
 // Desempate do índice: gols, depois assistências, depois playerId (só pra
 // ser determinístico).
 export const computeMvpIndex = (input: MvpIndexInput): MvpIndexEntry[] => {
@@ -125,12 +128,14 @@ export const computeMvpIndex = (input: MvpIndexInput): MvpIndexEntry[] => {
   const entries = [...playerIds].flatMap((playerId) => {
     const rosterPlayer = rosterByPlayer.get(playerId);
     const tally = tallies.get(playerId) ?? emptyTally();
-    const teamId = rosterPlayer?.teamId ?? mostContributedTeam(tally);
+    const teamId = mostContributedTeam(tally) ?? rosterPlayer?.teamId;
     if (!teamId) return [];
 
-    const playerCleanSheets = earnsCleanSheets(rosterPlayer)
-      ? (cleanSheets.get(teamId) ?? 0)
-      : 0;
+    // A escalação salva só vale se ainda é do mesmo time do torneio.
+    const playerCleanSheets =
+      rosterPlayer?.teamId === teamId && earnsCleanSheets(rosterPlayer)
+        ? (cleanSheets.get(teamId) ?? 0)
+        : 0;
     const isChampion = teamId === input.championTeamId;
     const isRunnerUp = teamId === input.runnerUpTeamId;
 

@@ -46,11 +46,7 @@ export class SubmitMvpNominationUseCase {
     const candidate = candidates.find((item) => item.id === candidateId);
     if (!candidate) throw new BadRequestException('Jogador não encontrado');
 
-    const blockReason = nominationBlockReason(
-      candidate,
-      candidates,
-      coach.team.id,
-    );
+    const blockReason = nominationBlockReason(candidate, coach.team.id);
     if (blockReason) throw new BadRequestException(blockReason);
 
     await this.repository.upsertNomination(election.id, userId, candidateId);

@@ -1,10 +1,4 @@
-import {
-  MvpCandidateRow,
-  MvpCandidateStatus,
-  MvpRankingRow,
-  MvpVoteRow,
-} from '../types';
-import { MVP_MAX_NOMINEES_PER_CLUB } from './mvp-index.utils';
+import { MvpCandidateRow, MvpRankingRow, MvpVoteRow } from '../types';
 
 // Pontos por posição no voto (1º, 2º, 3º).
 export const MVP_BALLOT_POINTS = [5, 3, 1] as const;
@@ -26,51 +20,18 @@ export const toRulesCandidate = (
   nomineeSource: candidate.nomineeSource,
 });
 
-const countIndexNomineesByClub = (
-  candidates: CandidateForRules[],
-): Map<string, number> => {
-  const counts = new Map<string, number>();
-  for (const candidate of candidates) {
-    if (candidate.nomineeSource !== 'INDEX') continue;
-    counts.set(candidate.teamId, (counts.get(candidate.teamId) ?? 0) + 1);
-  }
-  return counts;
-};
-
-// Situação de cada candidato. CLUB_LIMIT = não é indicado e o clube dele
-// já tem 2 indicados pelo índice (não pode nem receber a vaga dos técnicos).
-// Precisa receber todos os indicados junto, pra contar o limite por clube.
-export const resolveCandidateStatuses = (
-  candidates: CandidateForRules[],
-): Map<string, MvpCandidateStatus> => {
-  const clubCounts = countIndexNomineesByClub(candidates);
-
-  return new Map(
-    candidates.map((candidate): [string, MvpCandidateStatus] => {
-      if (candidate.nomineeSource) return [candidate.id, 'NOMINEE'];
-      const isClubFull =
-        (clubCounts.get(candidate.teamId) ?? 0) >= MVP_MAX_NOMINEES_PER_CLUB;
-      return [candidate.id, isClubFull ? 'CLUB_LIMIT' : 'ELIGIBLE'];
-    }),
-  );
-};
-
 // Motivo pelo qual um técnico não pode indicar esse candidato pra vaga dos
-// técnicos, ou null se pode: fora do top 5 do índice, não do próprio elenco
-// e respeitando o limite de 2 por clube.
+// técnicos, ou null se pode: fora do top 5 do índice e não do próprio
+// elenco. O limite de 2 por clube vale só pras vagas do índice — quem perdeu
+// a vaga por ele pode ser indicado pelos técnicos.
 export const nominationBlockReason = (
   candidate: CandidateForRules,
-  candidates: CandidateForRules[],
   coachTeamId: string,
 ): string | null => {
   if (candidate.nomineeSource === 'INDEX')
     return 'Esse jogador já está entre os indicados pelo índice';
   if (candidate.teamId === coachTeamId)
     return 'Não vale indicar jogador do seu elenco';
-  const clubCount =
-    countIndexNomineesByClub(candidates).get(candidate.teamId) ?? 0;
-  if (clubCount >= MVP_MAX_NOMINEES_PER_CLUB)
-    return 'O clube desse jogador já tem 2 indicados';
   return null;
 };
 

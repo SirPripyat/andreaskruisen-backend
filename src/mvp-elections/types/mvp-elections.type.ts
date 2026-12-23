@@ -88,11 +88,6 @@ export type MvpVoteRow = {
   rank: number;
 };
 
-// INDEX/COACHES = indicado; CLUB_LIMIT = teria vaga pelo índice mas o clube
-// já tem 2 indicados; ELIGIBLE = fora das vagas (pode receber a indicação
-// dos técnicos).
-export type MvpCandidateStatus = 'NOMINEE' | 'CLUB_LIMIT' | 'ELIGIBLE';
-
 export type MvpRankingRow = {
   candidateId: string;
   points: number;

@@ -184,11 +184,11 @@ export class MvpElectionsRepository {
     return election;
   }
 
-  // Nunca a lista inteira (pode passar de mil jogadores): os indicados,
-  // mais o topo do índice até maxIndexRank e os ids pedidos.
+  // Nunca a lista inteira (pode passar de mil jogadores): os indicados mais
+  // os ids pedidos.
   async findCandidates(
     electionId: string,
-    include: { ids?: string[]; maxIndexRank?: number } = {},
+    include: { ids?: string[] } = {},
   ): Promise<MvpCandidateRow[]> {
     const candidates = await this.txHost.tx.mvpCandidate.findMany({
       where: {
@@ -196,7 +196,6 @@ export class MvpElectionsRepository {
         OR: [
           { nomineeSource: { not: null } },
           { id: { in: include.ids ?? [] } },
-          { indexRank: { lte: include.maxIndexRank ?? 0 } },
         ],
       },
       orderBy: { indexRank: 'asc' },

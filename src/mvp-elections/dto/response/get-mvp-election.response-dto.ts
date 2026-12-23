@@ -1,14 +1,8 @@
 import { MvpElectionStage } from '../../../../generated/prisma/client';
 import { TeamOwner, TeamSummary } from '../../../tournaments/types';
-import {
-  MvpCandidateRow,
-  MvpCandidateStatus,
-  MvpRankingRow,
-} from '../../types';
+import { MvpCandidateRow, MvpRankingRow } from '../../types';
 
-export type MvpCandidateView = MvpCandidateRow & {
-  status: MvpCandidateStatus;
-};
+export type MvpCandidateView = MvpCandidateRow;
 
 export type MvpCoachView = {
   user: TeamOwner;
@@ -45,7 +39,8 @@ export type GetMvpElectionResponseDTO = {
     // Seu voto, na ordem [1º, 2º, 3º]; vazio se ainda não votou.
     ballot: string[];
   };
-  // Todo jogador elegível, na ordem do índice.
+  // Os indicados + a sua indicação, na ordem do índice. A busca da vaga dos
+  // técnicos é outra rota (GET .../mvp/candidates).
   candidates: MvpCandidateView[];
   // Só depois do encerramento: os votos ficam públicos.
   result: MvpResultView | null;

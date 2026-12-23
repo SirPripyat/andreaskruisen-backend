@@ -1,23 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { GetMvpElectionResponseDTO } from '../dto';
 import { MvpElectionsRepository } from '../mvp-elections.repository';
-import { MvpCandidateRow, MvpVoteRow } from '../types';
-import {
-  MVP_BALLOT_POINTS,
-  rankBallots,
-  resolveCandidateStatuses,
-  toRulesCandidate,
-} from '../utils';
+import { MvpVoteRow } from '../types';
+import { MVP_BALLOT_POINTS, rankBallots, toRulesCandidate } from '../utils';
 import { AdvanceMvpElectionUseCase } from './advance-mvp-election.use-case';
 import { GetOrCreateMvpElectionUseCase } from './get-or-create-mvp-election.use-case';
-
-const lastIndexNomineeRank = (nominees: MvpCandidateRow[]): number =>
-  Math.max(
-    0,
-    ...nominees
-      .filter((nominee) => nominee.nomineeSource === 'INDEX')
-      .map((nominee) => nominee.indexRank),
-  );
 
 const groupBallots = (votes: MvpVoteRow[]): Map<string, string[]> => {
   const ballots = new Map<string, string[]>();
@@ -58,14 +45,17 @@ export class GetMvpElectionUseCase {
     const myNominationId =
       nominations.find((nomination) => nomination.userId === userId)
         ?.candidateId ?? null;
-    // Topo do índice até o último indicado pelo índice (inclui quem perdeu a
-    // vaga pelo limite de clube) + a sua indicação.
-    const candidates = await this.repository.findCandidates(election.id, {
-      ids: myNominationId ? [myNominationId] : [],
-      maxIndexRank: lastIndexNomineeRank(nominees),
-    });
+    // Indicados + a sua indicação (que não é indicada até a etapa fechar).
+    const isMyNominationListed = nominees.some(
+      (nominee) => nominee.id === myNominationId,
+    );
+    const candidates =
+      myNominationId && !isMyNominationListed
+        ? await this.repository.findCandidates(election.id, {
+            ids: [myNominationId],
+          })
+        : nominees;
 
-    const statuses = resolveCandidateStatuses(candidates.map(toRulesCandidate));
     const nominatedBy = new Set(
       nominations.map((nomination) => nomination.userId),
     );
@@ -91,10 +81,7 @@ export class GetMvpElectionUseCase {
         nominationCandidateId: myNominationId,
         ballot: ballots.get(userId) ?? [],
       },
-      candidates: candidates.map((candidate) => ({
-        ...candidate,
-        status: statuses.get(candidate.id) ?? 'ELIGIBLE',
-      })),
+      candidates,
       result: isClosed
         ? {
             winnerCandidateId: ranking[0]?.candidateId ?? null,
