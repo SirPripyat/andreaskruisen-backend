@@ -20,7 +20,12 @@ import {
   toPenalties,
   toPlayerSummary,
 } from '../tournaments/utils';
-import { MatchDetail, MatchForGoals, SimulationRosterPlayer } from './types';
+import {
+  HeadToHeadMatchRow,
+  MatchDetail,
+  MatchForGoals,
+  SimulationRosterPlayer,
+} from './types';
 
 @Injectable()
 export class MatchesRepository {
@@ -157,6 +162,7 @@ export class MatchesRepository {
             tournamentId: true,
             order: true,
             type: true,
+            name: true,
             tournament: { select: { seasonId: true, finishedAt: true } },
           },
         },
@@ -184,6 +190,7 @@ export class MatchesRepository {
       seasonId: match.phase.tournament.seasonId,
       phaseOrder: match.phase.order,
       phaseType: match.phase.type,
+      phaseName: match.phase.name,
       groupLabel: match.groupLabel,
       round: match.round,
       playedAt: match.playedAt,
@@ -196,6 +203,56 @@ export class MatchesRepository {
         assist: goal.assist ? toPlayerSummary(goal.assist) : null,
       })),
     };
+  }
+
+  // Partidas já disputadas entre os dois times dentro da temporada (a
+  // temporada é a fronteira dos torneios), mais recentes primeiro.
+  async findHeadToHeadMatches(params: {
+    seasonId: string;
+    teamIds: [string, string];
+    excludeMatchId: string;
+  }): Promise<HeadToHeadMatchRow[]> {
+    const [teamA, teamB] = params.teamIds;
+    const matches = await this.txHost.tx.match.findMany({
+      where: {
+        id: { not: params.excludeMatchId },
+        playedAt: { not: null },
+        phase: { tournament: { seasonId: params.seasonId } },
+        OR: [
+          { homeTeamId: teamA, awayTeamId: teamB },
+          { homeTeamId: teamB, awayTeamId: teamA },
+        ],
+      },
+      orderBy: { playedAt: 'desc' },
+      select: {
+        id: true,
+        playedAt: true,
+        homeTeamId: true,
+        awayTeamId: true,
+        groupLabel: true,
+        phase: {
+          select: { name: true, tournament: { select: { name: true } } },
+        },
+        goals: { select: { teamId: true } },
+      },
+    });
+
+    return matches.flatMap((match) =>
+      match.playedAt && match.awayTeamId
+        ? [
+            {
+              id: match.id,
+              playedAt: match.playedAt,
+              homeTeamId: match.homeTeamId,
+              awayTeamId: match.awayTeamId,
+              groupLabel: match.groupLabel,
+              phaseName: match.phase.name,
+              tournamentName: match.phase.tournament.name,
+              goalScorerTeamIds: match.goals.map((goal) => goal.teamId),
+            },
+          ]
+        : [],
+    );
   }
 
   async findPlayersByTeamIds(

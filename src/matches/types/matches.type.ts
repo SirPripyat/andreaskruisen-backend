@@ -54,6 +54,7 @@ export type MatchDetail = {
   seasonId: string;
   phaseOrder: number;
   phaseType: PhaseType;
+  phaseName: string;
   groupLabel: string | null;
   round: number | null;
   playedAt: Date | null;
@@ -68,6 +69,8 @@ export type MatchDetailResponse = {
   groupLabel: string | null;
   round: number | null;
   phaseType: PhaseType;
+  // Nome da fase (ex.: "Fase de grupos", "Semifinal", "Fase de liga").
+  phaseName: string;
   playedAt: Date | null;
   penalties: MatchPenalties | null;
   homeTeam: MatchTeamWithPlayers;
@@ -107,4 +110,49 @@ export type SimulatedGoal = {
 export type SimulatedMatchResult = {
   homeGoals: SimulatedGoal[];
   awayGoals: SimulatedGoal[];
+};
+
+// Partida já disputada entre os dois times de um confronto, como sai do
+// banco pro retrospecto (ver MatchesRepository.findHeadToHeadMatches).
+export type HeadToHeadMatchRow = {
+  id: string;
+  playedAt: Date;
+  homeTeamId: string;
+  awayTeamId: string;
+  groupLabel: string | null;
+  phaseName: string;
+  tournamentName: string;
+  goalScorerTeamIds: string[];
+};
+
+export type HeadToHeadMatch = {
+  id: string;
+  playedAt: Date;
+  tournamentName: string;
+  // Nome da fase, ou "Grupo X" nas fases de grupos.
+  stageLabel: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeGoals: number;
+  awayGoals: number;
+};
+
+// Retrospecto do confronto do ponto de vista do mandante da partida
+// consultada (homeWins = vitórias dele, awayWins = do visitante). Conta
+// só o placar no tempo normal: decisão por pênaltis entra como empate.
+export type MatchHeadToHeadResponse = {
+  matchesCount: number;
+  homeWins: number;
+  draws: number;
+  awayWins: number;
+  homeGoals: number;
+  awayGoals: number;
+  // Vitória com maior saldo; null se só houve empates (ou nenhum jogo).
+  biggestWin: {
+    teamId: string;
+    goalsFor: number;
+    goalsAgainst: number;
+  } | null;
+  // Mais recentes primeiro, no máximo HEAD_TO_HEAD_RECENT_LIMIT.
+  recentMatches: HeadToHeadMatch[];
 };

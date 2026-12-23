@@ -56,6 +56,7 @@ export class GetMatchDetailUseCase {
       groupLabel: match.groupLabel,
       round: match.round,
       phaseType: match.phaseType,
+      phaseName: match.phaseName,
       playedAt: match.playedAt,
       penalties: match.penalties,
       locked,

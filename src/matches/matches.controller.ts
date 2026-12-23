@@ -38,6 +38,11 @@ export class MatchesController {
     return this.facade.getMatchDetail(matchId);
   }
 
+  @Get(':matchId/head-to-head')
+  getMatchHeadToHead(@Param('matchId') matchId: string) {
+    return this.facade.getMatchHeadToHead(matchId);
+  }
+
   @Put(':matchId/goals')
   replaceMatchGoals(
     @Param('matchId') matchId: string,

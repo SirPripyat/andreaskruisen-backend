@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   GetMatchDetailResponseDTO,
+  GetMatchHeadToHeadResponseDTO,
   ListMatchesRequestDTO,
   ListMatchesResponseDTO,
   ReplaceMatchGoalsRequestDTO,
@@ -10,6 +11,7 @@ import {
 } from './dto';
 import {
   GetMatchDetailUseCase,
+  GetMatchHeadToHeadUseCase,
   ListTournamentMatchesUseCase,
   ReplaceMatchGoalsUseCase,
   SimulateMatchesBulkUseCase,
@@ -21,6 +23,7 @@ export class MatchesFacade {
   constructor(
     private readonly listTournamentMatchesUseCase: ListTournamentMatchesUseCase,
     private readonly getMatchDetailUseCase: GetMatchDetailUseCase,
+    private readonly getMatchHeadToHeadUseCase: GetMatchHeadToHeadUseCase,
     private readonly replaceMatchGoalsUseCase: ReplaceMatchGoalsUseCase,
     private readonly simulateMatchUseCase: SimulateMatchUseCase,
     private readonly simulateMatchesBulkUseCase: SimulateMatchesBulkUseCase,
@@ -32,6 +35,10 @@ export class MatchesFacade {
 
   getMatchDetail(matchId: string): Promise<GetMatchDetailResponseDTO> {
     return this.getMatchDetailUseCase.execute(matchId);
+  }
+
+  getMatchHeadToHead(matchId: string): Promise<GetMatchHeadToHeadResponseDTO> {
+    return this.getMatchHeadToHeadUseCase.execute(matchId);
   }
 
   replaceMatchGoals(

@@ -8,6 +8,7 @@ import { MatchesRepository } from './matches.repository';
 import {
   AwardMatchPrizesUseCase,
   GetMatchDetailUseCase,
+  GetMatchHeadToHeadUseCase,
   ListTournamentMatchesUseCase,
   ReplaceMatchGoalsUseCase,
   SimulateMatchesBulkUseCase,
@@ -21,6 +22,7 @@ import {
     MatchesRepository,
     MatchesFacade,
     GetMatchDetailUseCase,
+    GetMatchHeadToHeadUseCase,
     ListTournamentMatchesUseCase,
     AwardMatchPrizesUseCase,
     ReplaceMatchGoalsUseCase,
