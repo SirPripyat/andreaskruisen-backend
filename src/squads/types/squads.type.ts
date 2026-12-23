@@ -2,6 +2,7 @@ import {
   CoinTransactionType,
   Formation,
   League,
+  Nationality,
   Phase,
   PositionCode,
   PreferredFoot,
@@ -64,7 +65,10 @@ export type RosterBySector = {
 export type SquadWithRelations = Squad & {
   user: Pick<User, 'id' | 'name'>;
   team: Pick<Team, 'id' | 'name' | 'crestUrl'> & {
-    league: Pick<League, 'id' | 'name'>;
+    // country.confederation: região do clube (null se a liga não tem país).
+    league: Pick<League, 'id' | 'name'> & {
+      country: Pick<Nationality, 'confederation'> | null;
+    };
   };
 };
 

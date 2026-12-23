@@ -34,7 +34,13 @@ export class SquadsRepository {
             id: true,
             name: true,
             crestUrl: true,
-            league: { select: { id: true, name: true } },
+            league: {
+              select: {
+                id: true,
+                name: true,
+                country: { select: { confederation: true } },
+              },
+            },
           },
         },
       },

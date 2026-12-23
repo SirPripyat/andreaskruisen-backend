@@ -43,6 +43,7 @@ const toClubWithRatings = (row: ClubRow): ClubWithRatings => ({
     name: row.leagueName,
     logoUrl: row.leagueLogo,
   },
+  confederation: row.confederation,
   averageOverallRating: row.averageOverallRating,
   averageDefenseRating: row.averageDefenseRating,
   averageMidfieldRating: row.averageMidfieldRating,
@@ -94,18 +95,20 @@ export class ClubsRepository {
         l.id AS "leagueId",
         l.name AS "leagueName",
         l."logoUrl" AS "leagueLogo",
+        n.confederation AS "confederation",
         ROUND(AVG(p."latestOverallRating")::numeric, 1)::float AS "averageOverallRating",
         ROUND(AVG(CASE WHEN pp.position IN ${DEFENSE_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageDefenseRating",
         ROUND(AVG(CASE WHEN pp.position IN ${MIDFIELD_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageMidfieldRating",
         ROUND(AVG(CASE WHEN pp.position IN ${ATTACK_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageAttackRating"
       FROM "Team" t
       JOIN "League" l ON l.id = t."leagueId"
+      LEFT JOIN "Nationality" n ON n.id = l."countryId"
       LEFT JOIN "Squad" sq ON sq."teamId" = t.id AND sq."seasonId" = ${seasonId}::uuid
       LEFT JOIN "PlayerTeamAssignment" pta ON pta."teamId" = t.id AND pta."seasonId" = ${seasonId}::uuid AND ${onlyStartersOrWholeSquad}
       LEFT JOIN "Player" p ON p.id = pta."playerId"
       LEFT JOIN "PlayerPosition" pp ON pp."playerId" = p.id AND pp."isPrimary" = true
       WHERE true ${nameFilter} ${leagueFilter}
-      GROUP BY t.id, t.name, t."crestUrl", sq.formation, t.formation, l.id, l.name
+      GROUP BY t.id, t.name, t."crestUrl", sq.formation, t.formation, l.id, l.name, n.confederation
       ORDER BY ${orderColumn} ${orderDirection} NULLS LAST, t.name ASC
       LIMIT ${pagination.pageSize} OFFSET ${skip}
     `;
@@ -147,18 +150,20 @@ export class ClubsRepository {
         l.id AS "leagueId",
         l.name AS "leagueName",
         l."logoUrl" AS "leagueLogo",
+        n.confederation AS "confederation",
         ROUND(AVG(p."latestOverallRating")::numeric, 1)::float AS "averageOverallRating",
         ROUND(AVG(CASE WHEN pp.position IN ${DEFENSE_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageDefenseRating",
         ROUND(AVG(CASE WHEN pp.position IN ${MIDFIELD_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageMidfieldRating",
         ROUND(AVG(CASE WHEN pp.position IN ${ATTACK_POSITIONS} THEN p."latestOverallRating" END)::numeric, 1)::float AS "averageAttackRating"
       FROM "Team" t
       JOIN "League" l ON l.id = t."leagueId"
+      LEFT JOIN "Nationality" n ON n.id = l."countryId"
       LEFT JOIN "Squad" sq ON sq."teamId" = t.id AND sq."seasonId" = ${seasonId}::uuid
       LEFT JOIN "PlayerTeamAssignment" pta ON pta."teamId" = t.id AND pta."seasonId" = ${seasonId}::uuid AND ${onlyStartersOrWholeSquad}
       LEFT JOIN "Player" p ON p.id = pta."playerId"
       LEFT JOIN "PlayerPosition" pp ON pp."playerId" = p.id AND pp."isPrimary" = true
       WHERE t.id IN (${Prisma.join(ids.map((id) => Prisma.sql`${id}::uuid`))})
-      GROUP BY t.id, t.name, t."crestUrl", sq.formation, t.formation, l.id, l.name
+      GROUP BY t.id, t.name, t."crestUrl", sq.formation, t.formation, l.id, l.name, n.confederation
     `;
 
     return rows.map(toClubWithRatings);
